@@ -60,6 +60,11 @@
   .pill.out{background:#fff!important}
   .pill.out .n{color:#fff}
   .pill.old{opacity:.5}
+  .veh{position:relative;width:0;height:0;transform-origin:0 0}
+  .veh .vbody{position:absolute}
+  .veh .vno{position:absolute;left:0;transform:translate(-50%,-50%);width:22px;height:22px;border-radius:50%;color:#fff;font-weight:900;font-size:12.5px;display:grid;place-items:center;border:2px solid #fff;box-shadow:0 1px 4px rgba(0,0,0,.35);line-height:1}
+  .veh .vlab{position:absolute;left:0;transform:translateX(-50%);white-space:nowrap;font-size:11.5px;font-weight:900;padding:1px 8px;border-radius:999px;border:2px solid;box-shadow:0 2px 6px rgba(15,23,42,.2);line-height:1.5}
+  .veh.old{opacity:.5}
   .pill svg{flex:none}
   .mkc{position:absolute;left:0;top:0;transform:translate(-50%,-50%)}
   .stopmk{position:relative;width:18px;height:18px;border-radius:50%;background:#fff;border:4px solid var(--navy);box-shadow:0 1px 3px rgba(0,0,0,.3);box-sizing:border-box}
@@ -837,10 +842,68 @@ function pillHtml(route,b){
   if(b.to) return `<div class="pill out${old}" style="color:${c};border-color:${c}">${arrowL}<span class="n" style="background:${c}">${b.bus}</span>${esc(b.vt||b.to)}행</div>`;
   return `<div class="pill${old}" style="background:${c};padding-right:6px"><span class="n" style="color:${c}">${b.bus}</span></div>`;
 }
+// ===== 버스 아이콘: 비스듬히(약 50도) 내려다본 차, 진행 방향대로 회전, 차종별 길이 =====
+// 차종: "45" 45인승 대형 · "25" 25인승 중형 · "11" 11인승 승합(봉고). 관리자 '기사님 관리'의 호차별 차종(config/buses/노선/호차/kind)
+const VEH_KINDS=[["45","45인승"],["25","25인승"],["11","11인승"]];
+const VEH_DIM={ "45":{L:12,W:2.6,H:3.5,hood:0,sc:6.2}, "25":{L:8.6,W:2.4,H:3.1,hood:0,sc:6.2}, "11":{L:5.6,W:2.1,H:2.3,hood:1.1,sc:7.2} };
+const VEH_CACHE={};
+function vehKindOf(v){ if(v&&VEH_DIM[v.kind]) return v.kind; const m=String((v&&v.memo)||""); return /11\s*인|12\s*인|봉고|스타렉스|승합|카니발|쏠라티/.test(m)?"11": /2[0-9]\s*인|중형|미니/.test(m)?"25":"45"; }
+function vehSvg(kind,c,hd){
+  const v=VEH_DIM[kind]||VEH_DIM["45"]; hd=((Math.round(hd/10)*10)%360+360)%360;
+  const key=kind+c+hd; if(VEH_CACHE[key]) return VEH_CACHE[key];
+  const t=Math.PI/180*hd, tilt=Math.PI/180*50, cy=Math.cos(tilt), sz=Math.sin(tilt), ct=Math.cos(t), st=Math.sin(t);
+  const P=(x,y,z)=>{ const X=x*ct+y*st, Yw=-x*st+y*ct; return [X*v.sc,(-Yw*cy-z*sz)*v.sc]; };
+  const L=v.L/2, W=v.W/2, H=v.H, hood=v.hood, dark="#1F2937";
+  const S=p=>p.map(q=>q[0].toFixed(1)+","+q[1].toFixed(1)).join(" ");
+  const box=(x0,x1,y0,y1,z1)=>{ const F=[];
+    [{k:"top",p:[[x0,y0,z1],[x1,y0,z1],[x1,y1,z1],[x0,y1,z1]],n:[0,0]},{k:"front",p:[[x0,y1,0],[x1,y1,0],[x1,y1,z1],[x0,y1,z1]],n:[0,1]},
+     {k:"back",p:[[x0,y0,0],[x1,y0,0],[x1,y0,z1],[x0,y0,z1]],n:[0,-1]},{k:"right",p:[[x1,y0,0],[x1,y1,0],[x1,y1,z1],[x1,y0,z1]],n:[1,0]},
+     {k:"left",p:[[x0,y0,0],[x0,y1,0],[x0,y1,z1],[x0,y0,z1]],n:[-1,0]}].forEach(f=>{
+      const wx=f.n[0]*ct+f.n[1]*st, wy=-f.n[0]*st+f.n[1]*ct;
+      if(f.k!=="top" && -wy*sz<=0.02) return;
+      const lit=-wx*0.6-wy*0.3, fill=f.k==="top"?"#FFFFFF":(lit>0.2?"#F8FAFC":lit>-0.2?"#E2E8F0":"#CBD5E1");
+      F.push({...f,fill,d:f.k==="top"?1e3:-(f.p.reduce((s,q)=>s+(-q[0]*st+q[1]*ct),0))/4,b:[x0,x1,y0,y1,z1]}); });
+    return F.sort((a,b)=>(a.k==="top")-(b.k==="top")||b.d-a.d); };
+  const body=box(-W,W,-L,L-hood,H), hoodF=hood?box(-W*.9,W*.9,L-hood,L,H*.48):[];
+  const faces=Math.cos(t)<0? body.concat(hoodF) : hoodF.concat(body);
+  let out=""; const q=(pts,fill)=>out+=`<polygon points="${S(pts.map(p=>P(...p)))}" fill="${fill}"/>`;
+  faces.forEach(f=>{ out+=`<polygon points="${S(f.p.map(p=>P(...p)))}" fill="${f.fill}" stroke="#94A3B8" stroke-width=".6" stroke-linejoin="round"/>`;
+    const [x0,x1,y0,y1,z1]=f.b, isBody=z1===H, side=f.k==="left"||f.k==="right", x=f.k==="left"?x0:x1;
+    if(!isBody){ if(side) q([[x,y0,0],[x,y1,0],[x,y1,z1*.6],[x,y0,z1*.6]],c);
+      if(f.k==="front"){ q([[x0,y1,0],[x1,y1,0],[x1,y1,z1*.6],[x0,y1,z1*.6]],c); [[x0+.2,x0+.55],[x1-.55,x1-.2]].forEach(([a,b])=>q([[a,y1,z1*.62],[b,y1,z1*.62],[b,y1,z1*.85],[a,y1,z1*.85]],"#FDE68A")); }
+      return; }
+    if(side){ q([[x,y0,0],[x,y1,0],[x,y1,z1*.36],[x,y0,z1*.36]],c);
+      q([[x,y0+.35,z1*.5],[x,y1-.35,z1*.5],[x,y1-.35,z1*.86],[x,y0+.35,z1*.86]],dark);
+      const n=Math.max(2,Math.round((y1-y0)/1.6)); for(let i=1;i<n;i++){ const yy=y0+.35+(y1-y0-.7)*i/n; q([[x,yy-.06,z1*.5],[x,yy+.06,z1*.5],[x,yy+.06,z1*.86],[x,yy-.06,z1*.86]],"#64748B"); }
+      [y0+(y1-y0)*.2,y1-(y1-y0)*.2].forEach(w=>q([[x,w-.55,-.05],[x,w+.55,-.05],[x,w+.55,z1*.22],[x,w-.55,z1*.22]],"#111827")); }
+    if(f.k==="front"){ q([[x0+.15,y1,z1*.5],[x1-.15,y1,z1*.5],[x1-.15,y1,z1*.9],[x0+.15,y1,z1*.9]],dark); q([[x0,y1,0],[x1,y1,0],[x1,y1,z1*.36],[x0,y1,z1*.36]],c);
+      [[x0+.25,x0+.6],[x1-.6,x1-.25]].forEach(([a,b])=>q([[a,y1,z1*.16],[b,y1,z1*.16],[b,y1,z1*.26],[a,y1,z1*.26]],"#FDE68A")); }
+    if(f.k==="back"){ q([[x0,y0,0],[x1,y0,0],[x1,y0,z1*.36],[x0,y0,z1*.36]],c); q([[x0+.2,y0,z1*.55],[x1-.2,y0,z1*.55],[x1-.2,y0,z1*.85],[x0+.2,y0,z1*.85]],dark);
+      [[x0+.25,x0+.6],[x1-.6,x1-.25]].forEach(([a,b])=>q([[a,y0,z1*.16],[b,y0,z1*.16],[b,y0,z1*.26],[a,y0,z1*.26]],"#EF4444")); }
+    if(f.k==="top") q([[x0+.3,y0+.6,z1],[x1-.3,y0+.6,z1],[x1-.3,y0+1.6,z1],[x0+.3,y0+1.6,z1]],"#E2E8F0");
+  });
+  const sh=[[-W,-L,0],[W,-L,0],[W,L,0],[-W,L,0]].map(p=>P(...p)), all=faces.flatMap(f=>f.p.map(p=>P(...p))).concat(sh);
+  const xs=all.map(p=>p[0]), ys=all.map(p=>p[1]), mx=Math.min(...xs)-3, my=Math.min(...ys)-3, w=Math.max(...xs)-mx+3, h=Math.max(...ys)-my+4;
+  const svg=`<svg width="${w.toFixed(0)}" height="${h.toFixed(0)}" viewBox="${mx.toFixed(1)} ${my.toFixed(1)} ${w.toFixed(1)} ${h.toFixed(1)}" aria-hidden="true" style="display:block;overflow:visible"><polygon points="${S(sh.map(p=>[p[0]+1.5,p[1]+2]))}" fill="rgba(0,0,0,.18)"/>${out}</svg>`;
+  return VEH_CACHE[key]={svg,ax:-mx,ay:-my,w,h};
+}
+// 지도 위 버스 표시 (크기 0인 점에 붙여 그림 → 중심이 버스 위치)
+function vehHtml(o){ // {kind,color,bus,hd,label,labBg,labFg,labBd,old,scale}
+  const s=vehSvg(o.kind,o.color,o.hd), k=o.scale||1;
+  return `<div class="veh${o.old?" old":""}" style="transform:scale(${k})"><div class="vbody" style="left:${(-s.ax).toFixed(1)}px;top:${(-s.ay).toFixed(1)}px">${s.svg}</div>`+
+    `<span class="vno" style="top:${(-s.ay-12).toFixed(1)}px;background:${o.color}">${o.bus}</span>`+
+    (o.label?`<span class="vlab" style="top:${(-s.ay+s.h).toFixed(1)}px;background:${o.labBg};color:${o.labFg};border-color:${o.labBd}">${esc(o.label)}</span>`:"")+`</div>`;
+}
+const VEH_HD={};   // 호차별 마지막 방향 (서 있을 때 그대로)
+function vehHd(key,hd){ if(typeof hd==="number" && !isNaN(hd)) VEH_HD[key]=hd; return VEH_HD[key]!=null? VEH_HD[key] : 90; }
+function busMk(route,b){
+  const c=ROUTES[route].color, kind=vehKindOf(CFG_BUSES&&CFG_BUSES[route]&&CFG_BUSES[route][b.bus]), inb=b.to==="교회";
+  return vehHtml({kind,color:c,bus:b.bus,hd:vehHd(route+"/"+b.bus,b.hd),label:inb?"교회행":b.to?(b.vt||b.to)+"행":"",labBg:inb?c:"#fff",labFg:inb?"#fff":c,labBd:inb?"#fff":c,old:b.old});
+}
 function drawBusesOnMap(){
   const list=liveBuses(S.route); const seen={};
   list.forEach(b=>{
-    seen[b.bus]=1; const html=pillHtml(S.route,b);
+    seen[b.bus]=1; const html=busMk(S.route,b);
     if(!busMarkers[b.bus]){ busMarkers[b.bus]=busLayer.add(b.lat,b.lng,html,{z:10}); busMarkers[b.bus]._html=html; }
     else { busMarkers[b.bus].move(b.lat,b.lng); if(busMarkers[b.bus]._html!==html){ busMarkers[b.bus].html(html); busMarkers[b.bus]._html=html; } }
   });
@@ -1541,7 +1604,7 @@ async function startSaint(){
   if(DEMO){ const tick=()=>{ S.live=demoLive(); const w=demoWait(); S.waitc.yatap=w.yatap; S.waitc.park=w.park; $("stops")._h=null; refreshSaint(); demoBanner(); }; setTimeout(tick,300); setInterval(tick,1000); }
   onValue(ref(db,"live"), s=>{ if(DEMO) return; const v=s.val()||{}; S.live={yatap:v.yatap||{}, park:v.park||{}}; refreshSaint(); });
   ["yatap","park"].forEach(r=>onValue(ref(db,"waitc/"+r), s=>{ if(DEMO) return; S.waitc[r]=s.val()||{}; $("stops")._h=null; drawStopList(); }, ()=>{}));
-  onValue(ref(db,"config"), s=>{ const c=s.val()||{}; applyBrand(c);
+  onValue(ref(db,"config"), s=>{ const c=s.val()||{}; applyBrand(c); CFG_BUSES=c.buses||null;
     { const on=!!(c.reqCfg&&c.reqCfg.on); document.querySelector(".reqcard").classList.toggle("hide",!on); if(!on) $("reqModal").classList.remove("show"); }   // 관리자가 켠 때만 보임
     WAIT_CFG=c.waitCfg||{}; drawAutoBtn(); if(anyAutoRoute()){ autoStart(); setTimeout(askAutoConsent,2500); } else { autoStop(); autoRemove(); }
     if(waitCfgOf(S.route).mode==="off" && waitingNow()) clearWait();
@@ -1681,7 +1744,7 @@ function drvWaitDraw(){
 }
 function moveMe(lat,lng){
   if(!D.map) return;
-  const html=pillHtml(D.route,{bus:D.bus,to:D.to});
+  const html=busMk(D.route,{bus:D.bus,to:D.to,vt:D.vt,hd:D.mHd});
   if(!D.me){ D.me=D.meL.add(lat,lng,html,{z:10}); D.me._html=html; D.map.center(lat,lng); }
   else { D.me.move(lat,lng); if(D.me._html!==html){ D.me.html(html); D.me._html=html; } if(!D.userMoved) D.map.center(lat,lng,true); }
 }

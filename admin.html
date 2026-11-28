@@ -188,6 +188,7 @@
   .vrow{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
   .vchip{display:inline-flex;align-items:center;gap:8px;background:#F6F7FA;border-radius:12px;padding:8px 8px 8px 12px;font-size:14px;font-weight:700}
   .vchip input{width:150px;margin:0;padding:6px 8px;font-size:13px}
+  .vchip select{width:auto;margin:0;padding:6px 8px;font-size:13px;font-weight:700}
   .vchip button{border:0;background:transparent;color:#94A3B8;font-size:17px;cursor:pointer;width:28px;height:28px;border-radius:8px}
   .vchip button:hover{background:#FEE2E2;color:var(--red)}
   .hide{display:none!important}
@@ -2321,12 +2322,13 @@ document.addEventListener("click",async e=>{ const b=e.target.closest("[data-tvr
 // ---------- 차량 (호차) ----------
 function busesFor(route){
   const c=A.config.buses?.[route];
-  if(c && typeof c==="object"){ const l=Object.entries(c).map(([no,v])=>({no:+no, memo:(v&&v.memo)||""})).filter(x=>x.no>=1&&x.no<=9).sort((a,b)=>a.no-b.no); if(l.length) return l; }
-  return [1,2,3,4].map(no=>({no,memo:""}));
+  if(c && typeof c==="object"){ const l=Object.entries(c).map(([no,v])=>({no:+no, memo:(v&&v.memo)||"", kind:(v&&["45","25","11"].includes(v.kind))?v.kind:(/11\s*인|12\s*인|봉고|스타렉스|승합|카니발|쏠라티/.test((v&&v.memo)||"")?"11":/2[0-9]\s*인|중형|미니/.test((v&&v.memo)||"")?"25":"45")})).filter(x=>x.no>=1&&x.no<=9).sort((a,b)=>a.no-b.no); if(l.length) return l; }
+  return [1,2,3,4].map(no=>({no,memo:"",kind:"45"}));
 }
 function drawVehicles(){
   $("vehicles").innerHTML=["yatap","park"].map(r=>`<div class="rhead" style="margin-top:4px"><i style="background:${ROUTES[r].color}"></i>${ROUTES[r].name}<span class="muted" style="font-weight:500">· ${busesFor(r).length}대</span></div>
     <div class="vrow">${busesFor(r).map(v=>`<span class="vchip"><span class="chip" style="background:${ROUTES[r].color}">${v.no}호차</span>
+      <select data-vkind="${r}/${v.no}" aria-label="${ROUTES[r].name} ${v.no}호차 차종">${[["45","45인승"],["25","25인승"],["11","11인승"]].map(([k,l])=>`<option value="${k}"${v.kind===k?" selected":""}>${l}</option>`).join("")}</select>
       <input data-vmemo="${r}/${v.no}" value="${esc(v.memo)}" placeholder="메모 (예: 12가 3456)" aria-label="${ROUTES[r].name} ${v.no}호차 메모">
       <button data-vdel="${r}/${v.no}" aria-label="${ROUTES[r].name} ${v.no}호차 삭제">×</button></span>`).join("")}
       ${busesFor(r).length<9?`<button class="btn ghost small" data-vadd="${r}">+ 호차 추가</button>`:''}</div>`).join("");
@@ -2334,16 +2336,19 @@ function drawVehicles(){
   sel.innerHTML=asgOptions("");
   sel.value=cur;
 }
-async function saveBuses(r,list){ const o={}; list.forEach(v=>o[v.no]={memo:v.memo||""}); await set(ref(db,"config/buses/"+r),o); }
+async function saveBuses(r,list){ const o={}; list.forEach(v=>o[v.no]={memo:v.memo||"",kind:v.kind||"45"}); await set(ref(db,"config/buses/"+r),o); }
 $("vehicles").addEventListener("click",async e=>{
   const add=e.target.closest("[data-vadd]"), del=e.target.closest("[data-vdel]");
   try{
-    if(add){ const r=add.dataset.vadd, l=busesFor(r); let n=1; while(l.some(v=>v.no===n)) n++; l.push({no:n,memo:""}); await saveBuses(r,l); toast(`${ROUTES[r].name} ${n}호차를 추가했습니다`); }
+    if(add){ const r=add.dataset.vadd, l=busesFor(r); let n=1; while(l.some(v=>v.no===n)) n++; l.push({no:n,memo:"",kind:"45"}); await saveBuses(r,l); toast(`${ROUTES[r].name} ${n}호차를 추가했습니다`); }
     if(del){ const [r,no]=del.dataset.vdel.split("/"); const l=busesFor(r); if(l.length<=1){ toast("호차가 한 대는 있어야 합니다"); return; }
       if(!confirm(`${ROUTES[r].name} ${no}호차를 목록에서 뺄까요?`)) return; await saveBuses(r,l.filter(v=>v.no!==+no)); toast("뺐습니다"); }
   }catch(_){ toast("저장하지 못했습니다"); }
 });
-$("vehicles").addEventListener("change",async e=>{ const i=e.target.closest("[data-vmemo]"); if(!i) return;
+$("vehicles").addEventListener("change",async e=>{ const kk=e.target.closest("[data-vkind]");
+  if(kk){ const [r,no]=kk.dataset.vkind.split("/"); const l=busesFor(r).map(v=>v.no===+no?{...v,kind:kk.value}:v);
+    try{ await saveBuses(r,l); toast(`${ROUTES[r].name} ${no}호차를 ${kk.value}인승으로 바꿨습니다 · 지도 아이콘에 바로 반영됩니다`); }catch(_){ toast("저장하지 못했습니다"); } return; }
+  const i=e.target.closest("[data-vmemo]"); if(!i) return;
   const [r,no]=i.dataset.vmemo.split("/"); const l=busesFor(r).map(v=>v.no===+no?{...v,memo:i.value.trim()}:v);
   try{ await saveBuses(r,l); toast("메모를 저장했습니다"); }catch(_){ toast("저장하지 못했습니다"); } });
 
