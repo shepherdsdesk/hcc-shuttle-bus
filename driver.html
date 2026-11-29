@@ -844,7 +844,7 @@ function pillHtml(route,b){
 // ===== 버스 아이콘: 비스듬히(약 50도) 내려다본 차, 진행 방향대로 회전, 차종별 길이 =====
 // 차종: "45" 45인승 대형 · "25" 25인승 중형 · "11" 11인승 승합(봉고). 관리자 '기사님 관리'의 호차별 차종(config/buses/노선/호차/kind)
 const VEH_KINDS=[["45","45인승"],["25","25인승"],["11","11인승"]];
-const VEH_DIM={ "45":{L:12,W:2.6,H:3.5,hood:0,sc:6.2}, "25":{L:8.6,W:2.4,H:3.1,hood:0,sc:6.2}, "11":{L:5.6,W:2.1,H:2.3,hood:1.1,sc:7.2} };
+const VEH_DIM={ "45":{L:6.6,W:3.0,H:3.3,hood:0,sc:6.6}, "25":{L:5.4,W:2.8,H:3.0,hood:0,sc:6.6}, "11":{L:4.3,W:2.5,H:2.4,hood:.8,sc:6.8} };
 const VEH_CACHE={};
 function vehKindOf(v){ if(v&&VEH_DIM[v.kind]) return v.kind; const m=String((v&&v.memo)||""); return /11\s*인|12\s*인|봉고|스타렉스|승합|카니발|쏠라티/.test(m)?"11": /2[0-9]\s*인|중형|미니/.test(m)?"25":"45"; }
 function vehSvg(kind,c,hd){
@@ -2005,6 +2005,28 @@ function codeFromLink(){
   return m[1];
 }
 
+// ===== 새 버전 확인: GitHub에 새 파일을 올리면, 열려 있는 화면도 새 버전으로 바뀌게 함 =====
+// (홈 화면 앱은 껐다 켜도 예전 화면이 남아 있을 수 있어서, 이 파일을 캐시 없이 다시 받아 버전 글자를 비교)
+const APP_VER="20261129-085320";
+const UPD={found:false};
+function updMode(){ return document.body.classList.contains("drv")?"ask":"auto"; }   // auto: 조용히 새로고침 · ask: 위에 안내 띠
+function updBusy(){ try{ return document.body.classList.contains("drun") || !!document.querySelector(".modal.show") || (document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName)); }catch(_){ return false; } }
+function updBar(){ if(document.getElementById("updBar")) return;
+  const d=document.createElement("div"); d.id="updBar";
+  d.style.cssText="position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:99999;background:#1B2B5C;color:#fff;border-radius:999px;padding:9px 10px 9px 18px;font-size:14px;font-weight:700;box-shadow:0 6px 20px rgba(15,23,42,.3);display:flex;align-items:center;gap:10px;white-space:nowrap";
+  d.innerHTML='새 버전이 나왔습니다<button type="button" style="border:0;background:#fff;color:#1B2B5C;font-weight:800;border-radius:999px;padding:6px 14px;font-size:13.5px;cursor:pointer">적용하기</button>';
+  d.querySelector("button").onclick=()=>location.reload(); document.body.appendChild(d); }
+function updApply(){ if(!UPD.found) return;
+  if(updMode()==="auto" && document.visibilityState==="visible" && !updBusy()) location.reload();
+  else if(updMode()==="ask" || updBusy()) updBar(); }
+async function checkUpdate(){
+  if(UPD.found || /[?&]demo/.test(location.search) || location.protocol==="file:") return;
+  try{ const u=location.pathname+"?_v="+Date.now(); const t=await (await fetch(u,{cache:"no-store"})).text();
+    const m=t.match(/const APP_VER="([^"]+)"/); if(m && m[1]!==APP_VER && m[1]!=="__"+"VER__"){ UPD.found=true; updApply(); } }catch(_){}
+}
+setTimeout(checkUpdate,4000); setInterval(checkUpdate,10*60*1000);
+document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible"){ if(UPD.found) updApply(); else checkUpdate(); } });
+setInterval(()=>{ if(UPD.found) updApply(); },60*1000);
 // ================= 시작 =================
 if("serviceWorker" in navigator){ navigator.serviceWorker.register("sw.js").catch(()=>{}); }
 if(isDriverPage) startDriver(); else startSaint();

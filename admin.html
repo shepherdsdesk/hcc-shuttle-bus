@@ -758,6 +758,12 @@
       <div class="tvpanes">
       <div class="card tvpane" data-pane="basic">
         <h2>기본 <small>TV에 무엇을 어떻게 보여 줄지 정합니다 · 바꾸면 TV에 바로 반영됩니다</small></h2>
+        <div class="tvrt"><b>화면 구성</b>
+          <div class="seg3" id="tvView">
+            <button type="button" data-tvview="full">전체 <small>(지도 · 도착 안내 · 시간표)</small></button>
+            <button type="button" data-tvview="ma">지도 + 도착 안내 <small>(운행 없으면 시간표)</small></button>
+            <button type="button" data-tvview="mt">지도 + 시간표</button>
+          </div></div>
         <div class="tvrt"><b>보여 줄 노선</b>
           <div class="seg3" id="tvRt">
             <button type="button" data-tvrt="auto">자동 <small>(주일엔 파킹엔젤스도)</small></button>
@@ -1879,7 +1885,7 @@ async function startAdmin(){
   onValue(ref(db,"waitc"),s=>{A.waitc=s.val()||{}; drawNow();},()=>{});
   onValue(ref(db,"board/"+kstDate(now())),s=>{A.boardToday=s.val()||{}; drawNow();});
   onValue(ref(db,"admins"),s=>{A.admins=s.val()||{}; drawAdmins();});
-  onValue(ref(db,"config"),s=>{A.config=s.val()||{}; fillConfig(); drawWaitCfg(); drawNow(); drawTvRt(); drawPosterAdmin(); drawLook(); drawVideo(); drawFs(); drawCellOpts(); drawVa(); drawNames(); drawMapColors();});
+  onValue(ref(db,"config"),s=>{A.config=s.val()||{}; fillConfig(); drawWaitCfg(); drawNow(); drawTvRt(); drawTvView(); drawPosterAdmin(); drawLook(); drawVideo(); drawFs(); drawCellOpts(); drawVa(); drawNames(); drawMapColors();});
   setInterval(drawNow,10000);
   initStats(); initTimes();
 }
@@ -2315,6 +2321,10 @@ document.addEventListener("click",e=>{ const l=e.target.closest("[data-pvl]"), m
   if(m){ PV.mode=m.dataset.pvm; document.querySelectorAll("[data-pvm]").forEach(x=>x.classList.toggle("on",x===m)); pvLoad(); } });
 window.addEventListener("resize",()=>{ if(curTab==="tv") pvFit(); });
 // ---------- TV에 보여 줄 노선 (자동: 주일엔 두 노선, 평일엔 야탑역 셔틀만) ----------
+function drawTvView(){ const v=((A.config.tvLook||{}).view); const k=["full","ma","mt"].includes(v)?v:"full";
+  document.querySelectorAll("[data-tvview]").forEach(b=>b.classList.toggle("on",b.dataset.tvview===k)); }
+document.addEventListener("click",e=>{ const b=e.target.closest("[data-tvview]"); if(!b) return;
+  saveLook({view:b.dataset.tvview}, b.dataset.tvview==="mt"?"TV를 지도 + 시간표 화면으로 바꿨습니다":b.dataset.tvview==="ma"?"TV를 지도 + 도착 안내 화면으로 바꿨습니다 · 운행이 없을 땐 시간표가 나옵니다":"TV를 전체 화면으로 바꿨습니다"); });
 function drawTvRt(){ const v=["auto","both","yatap","park"].includes(A.config.tvRoutes)?A.config.tvRoutes:"auto";
   document.querySelectorAll("[data-tvrt]").forEach(b=>b.classList.toggle("on",b.dataset.tvrt===v)); }
 document.addEventListener("click",async e=>{ const b=e.target.closest("[data-tvrt]"); if(!b) return;
@@ -2919,6 +2929,28 @@ $("aTbl").addEventListener("click",async e=>{
   try{ await remove(ref(db,"admins/"+b.dataset.adel)); toast("삭제했습니다"); }catch(_){ toast("삭제하지 못했습니다"); } });
 $("aTbl").addEventListener("change",async e=>{ const c=e.target.closest("[data-aperm]"); if(!c) return;
   try{ await set(ref(db,`admins/${c.dataset.k}/perm/${c.dataset.aperm}`),c.checked||null); toast("권한을 바꿨습니다"); }catch(_){ toast("바꾸지 못했습니다"); c.checked=!c.checked; } });
+// ===== 새 버전 확인: GitHub에 새 파일을 올리면, 열려 있는 화면도 새 버전으로 바뀌게 함 =====
+// (홈 화면 앱은 껐다 켜도 예전 화면이 남아 있을 수 있어서, 이 파일을 캐시 없이 다시 받아 버전 글자를 비교)
+const APP_VER="20261129-085320";
+const UPD={found:false};
+function updMode(){ return "ask"; }   // auto: 조용히 새로고침 · ask: 위에 안내 띠
+function updBusy(){ try{ return false; }catch(_){ return false; } }
+function updBar(){ if(document.getElementById("updBar")) return;
+  const d=document.createElement("div"); d.id="updBar";
+  d.style.cssText="position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:99999;background:#1B2B5C;color:#fff;border-radius:999px;padding:9px 10px 9px 18px;font-size:14px;font-weight:700;box-shadow:0 6px 20px rgba(15,23,42,.3);display:flex;align-items:center;gap:10px;white-space:nowrap";
+  d.innerHTML='새 버전이 나왔습니다<button type="button" style="border:0;background:#fff;color:#1B2B5C;font-weight:800;border-radius:999px;padding:6px 14px;font-size:13.5px;cursor:pointer">적용하기</button>';
+  d.querySelector("button").onclick=()=>location.reload(); document.body.appendChild(d); }
+function updApply(){ if(!UPD.found) return;
+  if(updMode()==="auto" && document.visibilityState==="visible" && !updBusy()) location.reload();
+  else if(updMode()==="ask" || updBusy()) updBar(); }
+async function checkUpdate(){
+  if(UPD.found || /[?&]demo/.test(location.search) || location.protocol==="file:") return;
+  try{ const u=location.pathname+"?_v="+Date.now(); const t=await (await fetch(u,{cache:"no-store"})).text();
+    const m=t.match(/const APP_VER="([^"]+)"/); if(m && m[1]!==APP_VER && m[1]!=="__"+"VER__"){ UPD.found=true; updApply(); } }catch(_){}
+}
+setTimeout(checkUpdate,4000); setInterval(checkUpdate,10*60*1000);
+document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible"){ if(UPD.found) updApply(); else checkUpdate(); } });
+setInterval(()=>{ if(UPD.found) updApply(); },60*1000);
 </script>
 </body>
 </html>

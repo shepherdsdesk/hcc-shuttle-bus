@@ -860,6 +860,23 @@ body.light .mzoom button{background:rgba(255,255,255,.94);color:#0F172A}
 body.v2 .mzoom button{border:0;box-shadow:0 .2vmin 1vmin rgba(0,0,0,.12)}
 body.idle .mzoom{opacity:0;pointer-events:none}
 body.preview .mzoom{display:none}
+/* 화면 구성 — mt: 지도 + 시간표 / ma: 지도 + 도착 안내 (지도를 크게, 도착 안내 칸 또는 시간표 칸 하나만) */
+body.mt.mt.mt.mt:not(.rest) .boards,body.mt.mt.mt.mt:not(.rest) .nextbox{display:none!important}
+body.mt.mt.mt.mt:not(.rest):not(.portrait) .main{grid-template-columns:minmax(0,2.3fr) minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr)!important;grid-template-areas:"map times"!important}
+body.mt.mt.mt.mt.pside.mx-split:not(.rest):not(.portrait) .main{grid-template-rows:minmax(0,1fr) minmax(0,1.15fr)!important;grid-template-areas:"map times" "map ptr"!important}
+body.mt.mt.mt.mt.portrait:not(.rest) .main{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(0,1.5fr) minmax(0,1fr)!important;grid-template-areas:"map" "times"!important}
+body.mt.mt.mt.mt.portrait.pside.mx-split:not(.rest) .main{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;grid-template-areas:"map map" "times ptr"!important}
+body.ma.ma.ma.ma:not(.rest) .times{display:none!important}
+body.ma.ma.ma.ma:not(.one) .nextbox{display:none!important}
+body.ma.ma.ma.ma:not(.rest):not(.portrait) .main{grid-template-columns:minmax(0,2.3fr) minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr)!important;grid-template-areas:"map boards"!important}
+body.ma.ma.ma.ma.one:not(.rest):not(.portrait) .main{grid-template-rows:auto minmax(0,1fr)!important;grid-template-areas:"map boards" "map next"!important}
+body.ma.ma.ma.ma.portrait:not(.rest) .main{grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(0,1.5fr) minmax(0,1fr)!important;grid-template-areas:"map" "boards"!important}
+body.ma.ma.ma.ma.portrait.one:not(.rest) .main{grid-template-rows:minmax(0,1.4fr) auto minmax(0,1fr)!important;grid-template-areas:"map" "boards" "next"!important}
+body.ma.ma.ma.ma.pside:not(.rest) .poster{grid-area:boards}
+body.ma.ma.ma.ma.pside.mx-poster:not(.rest) .boards,body.ma.ma.ma.ma.pside.mx-alt.pshow:not(.rest) .boards{display:none!important}
+body.ma.ma.ma.ma.pside.mx-split:not(.rest) .poster{grid-area:ptr}
+body.ma.ma.ma.ma.pside.mx-split:not(.rest):not(.portrait) .main{grid-template-rows:minmax(0,1fr) minmax(0,1.15fr)!important;grid-template-areas:"map boards" "map ptr"!important}
+body.ma.ma.ma.ma.portrait.pside.mx-split:not(.rest) .main{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;grid-template-rows:minmax(0,1.5fr) minmax(0,1fr)!important;grid-template-areas:"map map" "boards ptr"!important}
 </style>
 </head>
 <body>
@@ -1422,7 +1439,7 @@ function pillHtml(route,b){
 // ===== 버스 아이콘: 비스듬히(약 50도) 내려다본 차, 진행 방향대로 회전, 차종별 길이 =====
 // 차종: "45" 45인승 대형 · "25" 25인승 중형 · "11" 11인승 승합(봉고). 관리자 '기사님 관리'의 호차별 차종(config/buses/노선/호차/kind)
 const VEH_KINDS=[["45","45인승"],["25","25인승"],["11","11인승"]];
-const VEH_DIM={ "45":{L:12,W:2.6,H:3.5,hood:0,sc:6.2}, "25":{L:8.6,W:2.4,H:3.1,hood:0,sc:6.2}, "11":{L:5.6,W:2.1,H:2.3,hood:1.1,sc:7.2} };
+const VEH_DIM={ "45":{L:6.6,W:3.0,H:3.3,hood:0,sc:6.6}, "25":{L:5.4,W:2.8,H:3.0,hood:0,sc:6.6}, "11":{L:4.3,W:2.5,H:2.4,hood:.8,sc:6.8} };
 const VEH_CACHE={};
 function vehKindOf(v){ if(v&&VEH_DIM[v.kind]) return v.kind; const m=String((v&&v.memo)||""); return /11\s*인|12\s*인|봉고|스타렉스|승합|카니발|쏠라티/.test(m)?"11": /2[0-9]\s*인|중형|미니/.test(m)?"25":"45"; }
 function vehSvg(kind,c,hd){
@@ -1716,6 +1733,7 @@ function drawStopMarks(){
     ROUTES[r].stops.forEach(s=>M.stopL.add(s.lat,s.lng,`<div class="stopmk" style="border-color:${bc}"><span class="stoplab">${esc(s.name)}</span></div>`,{z:2})); });
 }
 function drawMap(){
+  applyView();
   ["yatap","park"].forEach(r=>{ const M=MAPS[r]; if(!M.map) return; const seen={};
     if(RT.includes(r)) liveBuses(r).forEach(b=>{ const k=String(b.bus), html=busMk(r,b); seen[k]=1;
       if(!M.markers[k]){ M.markers[k]=M.busL.add(b.lat,b.lng,html,{z:10}); M.markers[k]._h=html; }
@@ -2179,7 +2197,16 @@ setInterval(()=>{ if(document.body.classList.contains("vplay") && !/^#/.test(VID
 const FONT_CSS={gmarket:null, nanumsq:"https://cdn.jsdelivr.net/npm/nanumsquareneo@0.0.5/nanumsquareneo.css", suit:"https://cdn.jsdelivr.net/gh/sun-typeface/SUIT@2/fonts/variable/woff2/SUIT-Variable.css"};
 const FONT_FAM={pretendard:'"Pretendard Variable",Pretendard,"Noto Sans KR",system-ui,sans-serif', gmarket:'"GmarketSans","Pretendard Variable",sans-serif', nanumsq:'"NanumSquareNeo","Pretendard Variable",sans-serif', suit:'"SUIT Variable","SUIT","Pretendard Variable",sans-serif'};
 let WX_ON=true;
+// 화면 구성 (관리자 → TV 화면 → 기본 → 화면 구성, config/tvLook/view)
+// full 전체 · ma 지도 + 도착 안내(운행 중인 버스가 없으면 그 자리에 시간표) · mt 지도 + 시간표
+let VIEW="full";
+function anyRunning(){ try{ return RT.some(r=>liveBuses(r).length>0); }catch(_){ return true; } }
+function applyView(){ const v= VIEW==="ma" ? (anyRunning()?"ma":"mt") : VIEW;
+  const b=document.body, was=(b.classList.contains("ma")?"ma":b.classList.contains("mt")?"mt":"full");
+  if(was!==v){ b.classList.toggle("ma",v==="ma"); b.classList.toggle("mt",v==="mt"); setTimeout(()=>{ try{ window.dispatchEvent(new Event("resize")); }catch(_){} },80); } }
+setInterval(applyView,15000);
 function applyLook(L){
+  VIEW=["full","ma","mt"].includes(L.view)?L.view:"full"; applyView();
   applyMapColors(L.mapc||{});
   const f=FONT_FAM[L.font]?L.font:"pretendard";
   if(FONT_CSS[f] && !document.getElementById("ff-"+f)){ const l=document.createElement("link"); l.rel="stylesheet"; l.id="ff-"+f; l.href=FONT_CSS[f]; document.head.appendChild(l); }
@@ -2243,6 +2270,28 @@ try{
   tickClock(); setInterval(tickClock,1000);
   keepAwake();
 })();
+// ===== 새 버전 확인: GitHub에 새 파일을 올리면, 열려 있는 화면도 새 버전으로 바뀌게 함 =====
+// (홈 화면 앱은 껐다 켜도 예전 화면이 남아 있을 수 있어서, 이 파일을 캐시 없이 다시 받아 버전 글자를 비교)
+const APP_VER="20261129-085320";
+const UPD={found:false};
+function updMode(){ return "auto"; }   // auto: 조용히 새로고침 · ask: 위에 안내 띠
+function updBusy(){ try{ return false; }catch(_){ return false; } }
+function updBar(){ if(document.getElementById("updBar")) return;
+  const d=document.createElement("div"); d.id="updBar";
+  d.style.cssText="position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:99999;background:#1B2B5C;color:#fff;border-radius:999px;padding:9px 10px 9px 18px;font-size:14px;font-weight:700;box-shadow:0 6px 20px rgba(15,23,42,.3);display:flex;align-items:center;gap:10px;white-space:nowrap";
+  d.innerHTML='새 버전이 나왔습니다<button type="button" style="border:0;background:#fff;color:#1B2B5C;font-weight:800;border-radius:999px;padding:6px 14px;font-size:13.5px;cursor:pointer">적용하기</button>';
+  d.querySelector("button").onclick=()=>location.reload(); document.body.appendChild(d); }
+function updApply(){ if(!UPD.found) return;
+  if(updMode()==="auto" && document.visibilityState==="visible" && !updBusy()) location.reload();
+  else if(updMode()==="ask" || updBusy()) updBar(); }
+async function checkUpdate(){
+  if(UPD.found || /[?&]demo/.test(location.search) || location.protocol==="file:") return;
+  try{ const u=location.pathname+"?_v="+Date.now(); const t=await (await fetch(u,{cache:"no-store"})).text();
+    const m=t.match(/const APP_VER="([^"]+)"/); if(m && m[1]!==APP_VER && m[1]!=="__"+"VER__"){ UPD.found=true; updApply(); } }catch(_){}
+}
+setTimeout(checkUpdate,4000); setInterval(checkUpdate,10*60*1000);
+document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible"){ if(UPD.found) updApply(); else checkUpdate(); } });
+setInterval(()=>{ if(UPD.found) updApply(); },60*1000);
 </script>
 </body>
 </html>
