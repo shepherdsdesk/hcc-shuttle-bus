@@ -626,6 +626,15 @@
         · 전화번호는 ‘노선버스’ 탭에서 기사님 전화로 적어 두신 번호를 가져옵니다. · ‘문자로 보내기’를 누르면 기사 앱 주소와 인증번호가 담긴 문자가 준비됩니다.</p>
       </div>
       <div class="card"><div class="tblwrap" id="ldTbl"></div></div>
+      <div class="card">
+        <h2>기억한 정류장 위치 <small>기사님이 ‘정류장 도착’을 누른 자리를 기억해 두었다가, 다음 운행부터는 그 근처에 가면 저절로 도착으로 표시합니다</small></h2>
+        <div class="row" style="flex-wrap:wrap;gap:8px;margin-bottom:10px">
+          <button class="btn red" id="geoAll" type="button">모든 노선 위치 초기화</button>
+          <span class="muted" id="geoSum"></span>
+        </div>
+        <p class="muted" style="margin:0 0 10px;line-height:1.7">· 정류장 자리가 바뀌었거나 위치가 잘못 기억되었으면, 그 정류장(×)이나 노선 전체를 지우세요. 다음 운행 때 기사님이 ‘정류장 도착’을 누르면 새로 기억합니다.</p>
+        <div class="tblwrap" id="geoTbl"></div>
+      </div>
     </section>
     <section id="tab-lines" class="hide">
       <div class="card">
@@ -2668,6 +2677,27 @@ $("ldTbl").addEventListener("click",async e=>{ const b=e.target.closest("button"
   if(b.dataset.ldadd){ const r=ldModel().find(x=>x.n===+b.dataset.ldadd); if(!r) return; const [p,d]=ldNew(r,b.dataset.ldnm);
     try{ await set(ref(db,"pins/"+p),d); toast(`${d.name} 기사님 등록 · 인증번호 ${p}`); }catch(_){ toast("등록하지 못했습니다"); } } });
 
+// ---------- 기억한 정류장 위치 (lineGeo/{노선}/{정류장}) ----------
+let GEO={};
+function drawGeo(){ if(!$("geoTbl")) return;
+  const L=lnLines(), keys=Object.keys(GEO).filter(n=>GEO[n]&&Object.keys(GEO[n]).length).sort((a,b)=>a-b);
+  const total=keys.reduce((t,n)=>t+Object.keys(GEO[n]).length,0);
+  $("geoSum").textContent = total? `${keys.length}개 노선 · 정류장 ${total}곳 기억` : "아직 기억한 정류장이 없습니다";
+  $("geoAll").disabled=!total;
+  $("geoTbl").innerHTML = keys.length? `<table><tr><th>노선</th><th>기억한 정류장 <span class="muted" style="font-weight:500">(괄호 안: 누른 횟수)</span></th><th></th></tr>`+keys.map(n=>{
+    const g=GEO[n]; return `<tr><td><b>${n}호</b><div class="muted">${esc((L[n]||{}).name||"")}</div></td>
+      <td><div class="row" style="flex-wrap:wrap;gap:6px">${Object.entries(g).map(([k,v])=>`<span class="tag" style="display:inline-flex;align-items:center;gap:4px;background:#EEF2FB;color:#1C2A5A">${esc(k)} <small>(${(v&&v.n)||1})</small><button type="button" class="btn ghost small" style="padding:0 6px;min-height:0" data-geodel="${esc(n)}" data-geok="${esc(k)}" aria-label="${esc(k)} 위치 지우기">×</button></span>`).join("")}</div></td>
+      <td><button class="btn ghost small" data-geoline="${esc(n)}">이 노선 초기화</button></td></tr>`; }).join("")+`</table>` : "";
+}
+onValue(ref(db,"lineGeo"), s=>{ GEO=s.val()||{}; drawGeo(); }, ()=>{});
+$("geoTbl").addEventListener("click",async e=>{ const b=e.target.closest("button"); if(!b) return;
+  try{
+    if(b.dataset.geodel){ await remove(ref(db,`lineGeo/${b.dataset.geodel}/${b.dataset.geok}`)); toast("그 정류장 위치를 지웠습니다 · 다음 운행 때 새로 기억합니다"); }
+    if(b.dataset.geoline){ const n=b.dataset.geoline; if(!confirm(`${n}호 노선의 기억한 정류장 위치를 모두 지울까요?`)) return; await remove(ref(db,"lineGeo/"+n)); toast(`${n}호 위치를 초기화했습니다`); }
+  }catch(_){ toast("지우지 못했습니다 · 노선버스 시간표 권한을 확인해 주세요"); } });
+$("geoAll").onclick=async()=>{ if(!confirm("모든 노선의 기억한 정류장 위치를 지울까요?\n다음 운행 때 기사님이 ‘정류장 도착’을 누르면 새로 기억합니다.")) return;
+  try{ const up={}; Object.keys(GEO).forEach(n=>up["lineGeo/"+n]=null); await update(ref(db),up); toast("모든 노선 위치를 초기화했습니다"); }catch(_){ toast("지우지 못했습니다 · 최고 관리자 계정인지 확인해 주세요"); } };
+
 // ---------- 기사님 ----------
 let editPin=null;
 function resetForm(){ editPin=null; $("fName").value=""; $("fPhone").value=""; $("fMemo").value=""; $("fAssign").value=""; $("fPin").value=randPin(); $("fPin").disabled=false;
@@ -3203,7 +3233,7 @@ $("aTbl").addEventListener("change",async e=>{ const c=e.target.closest("[data-a
 // ===== 새 버전 확인 · 알림 · 자동 업데이트 =====
 // GitHub에 새 파일이 올라오면 열려 있는 화면이 알아채고, 위에 안내를 띄운 뒤 5초 후 저절로 새 버전으로 바꿈
 // (입력 중이거나 운행 중처럼 하던 일이 있으면 기다렸다가 끝나면 바꿈 · '적용하기'로 바로 바꿀 수도 있음)
-const APP_VER="20261229-214334";
+const APP_VER="20261229-214909";
 const UPD={found:false, later:0, cd:null};
 function updBusy(){ try{ const a=document.activeElement; if(a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable)) return true; return !!((typeof LN!=="undefined" && LN.dirty) || (typeof editPin!=="undefined" && editPin) || document.querySelector("#smsBox.show")); }catch(_){ return false; } }
 function updBar(msg, auto){ let d=document.getElementById("updBar");
