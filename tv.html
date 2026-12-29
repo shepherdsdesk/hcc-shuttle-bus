@@ -2235,7 +2235,7 @@ function applyView(){ let v= VIEW==="ma" ? (anyRunning()?"ma":"mt") : VIEW;
   if(was!==v){ b.classList.toggle("ma",v==="ma"); b.classList.toggle("mt",v==="mt"); setTimeout(()=>{ try{ window.dispatchEvent(new Event("resize")); }catch(_){} },80); } }
 setInterval(applyView,5000);
 function applyLook(L){
-  VIEW=["full","ma","mt","ln","alt"].includes(L.view)?L.view:"full"; applyView();
+  VIEW=["full","ma","mt","ln","alt"].includes(DQ.get("view"))?DQ.get("view"):["full","ma","mt","ln","alt"].includes(L.view)?L.view:"full"; applyView();
   applyMapColors(L.mapc||{});
   const f=FONT_FAM[L.font]?L.font:"pretendard";
   if(FONT_CSS[f] && !document.getElementById("ff-"+f)){ const l=document.createElement("link"); l.rel="stylesheet"; l.id="ff-"+f; l.href=FONT_CSS[f]; document.head.appendChild(l); }
@@ -2302,7 +2302,7 @@ try{
 // ===== 새 버전 확인 · 알림 · 자동 업데이트 =====
 // GitHub에 새 파일이 올라오면 열려 있는 화면이 알아채고, 위에 안내를 띄운 뒤 5초 후 저절로 새 버전으로 바꿈
 // (입력 중이거나 운행 중처럼 하던 일이 있으면 기다렸다가 끝나면 바꿈 · '적용하기'로 바로 바꿀 수도 있음)
-const APP_VER="20261229-214950";
+const APP_VER="20261229-215419";
 const UPD={found:false, later:0, cd:null};
 function updBusy(){ try{ const a=document.activeElement; if(a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable)) return true; return !!(false); }catch(_){ return false; } }
 function updBar(msg, auto){ let d=document.getElementById("updBar");
@@ -2329,7 +2329,28 @@ window.addEventListener("focus",()=>checkUpdate());
 
 // ================= 노선버스 화면 (route.html과 같은 데이터: config/lines · config/lineScheds · lineLive) =================
 var LNV=(()=>{ let LINES={}, SCHEDS={}, LIVE={}, DEF=null, srvL=null, srvS=null, srvVer=null;
-  const kst=ms=>{ const d=new Date((ms||Date.now()+DEMO_OFF)+9*3600e3); return {y:d.getUTCFullYear(),m:d.getUTCMonth()+1,d:d.getUTCDate(),day:d.getUTCDay(),min:d.getUTCHours()*60+d.getUTCMinutes()}; };
+
+  // ===== 노선버스 시연 (주소에 ?demo=1&d=요일&t=HH:MM&sp=배속&t0=시작) · 실제 데이터에는 아무것도 쓰지 않음 =====
+  const LDQ=new URLSearchParams(location.search), LDEMO=LDQ.has("demo");
+  const LD_T0=+LDQ.get("t0")||Date.now(), LD_SP=[1,2,4,8].includes(+LDQ.get("sp"))?+LDQ.get("sp"):2;
+  const LD_START=(()=>{ const d=Math.max(0,Math.min(6,parseInt(LDQ.get("d")??"0",10)||0)), tm=(LDQ.get("t")||"08:30").match(/^(\d{1,2}):(\d{2})$/)||[0,8,30];
+    const k=new Date(LD_T0+9*3600e3), shift=(d-k.getUTCDay()+7)%7; return Date.UTC(k.getUTCFullYear(),k.getUTCMonth(),k.getUTCDate()+shift,+tm[1],+tm[2])-9*3600e3; })();
+  const LD_REAL=Date.now.bind(Date);
+  const ldNow=()=>LD_START+(LD_REAL()-LD_T0)*LD_SP;
+  // 운행표 하나의 노선마다 가상 운행 상태 (첫 정류장 시각에 출발, 노선마다 -2~+2분 어긋나게)
+  function ldSim(id, sc, nowMs, tsMs){ const out={}; if(!sc||!sc.lines) return out;
+    const km=ms=>{ const d=new Date(ms+9*3600e3); return d.getUTCHours()*60+d.getUTCMinutes()+d.getUTCSeconds()/60; };
+    const tm=t=>{ const m=/^(\d{1,2}):(\d{2})$/.exec(t||""); return m? +m[1]*60+ +m[2] : null; };
+    const m=km(nowMs);
+    for(const [n,D] of Object.entries(sc.lines)){ const st=((D&&D.stops)||[]).filter(x=>tm(x.t)!=null); if(st.length<2) continue;
+      const dl=((+n*7)%5)-2, a=tm(st[0].t)+dl, b=tm(st[st.length-1].t)+dl; if(m<a) continue;
+      if(m>b+6){ out[n]={ev:id, st:"done", ts:tsMs}; continue; }
+      let si=-1; st.forEach((x,k)=>{ if(tm(x.t)+dl<=m) si=k; });
+      const all=(D.stops||[]), si2=si<0?-1:all.indexOf(st[si]);
+      out[n]={ev:id, st:"run", dep:tsMs-(m-a)*60000, ts:tsMs, si:si2, sit: si<0?null: tsMs-(m-(tm(st[si].t)+dl))*60000, uid:"demo"}; }
+    return out; }
+  
+  const kst=ms=>{ const d=new Date((ms||(LDEMO?ldNow():Date.now()+DEMO_OFF))+9*3600e3); return {y:d.getUTCFullYear(),m:d.getUTCMonth()+1,d:d.getUTCDate(),day:d.getUTCDay(),min:d.getUTCHours()*60+d.getUTCMinutes()}; };
   const ymd=o=>`${o.y}-${String(o.m).padStart(2,"0")}-${String(o.d).padStart(2,"0")}`;
   const toMin=t=>{ const m=/^(\d{1,2}):(\d{2})$/.exec(t||""); return m? +m[1]*60+ +m[2] : null; };
   const dMin=(a,b)=>((a-b+1440+720)%1440)-720;
@@ -2366,7 +2387,8 @@ var LNV=(()=>{ let LINES={}, SCHEDS={}, LIVE={}, DEF=null, srvL=null, srvS=null,
   onValue(ref(db,"config/lineSeedVer"),x=>{ srvVer=x.val(); mix(); },()=>{});
   onValue(ref(db,"config/lines"),x=>{ srvL=x.val(); mix(); },()=>{});
   onValue(ref(db,"config/lineScheds"),x=>{ srvS=x.val(); mix(); },()=>{});
-  onValue(ref(db,"lineLive"),x=>{ LIVE=x.val()||{}; if(document.body.classList.contains("lnv")) draw(); },()=>{});
+  if(LDEMO) setInterval(()=>{ const P=pick(); LIVE=P? ldSim(P.id,P.sc,ldNow(),Date.now()) : {}; if(document.body.classList.contains("lnv")) draw(); },2000);
+  else onValue(ref(db,"lineLive"),x=>{ LIVE=x.val()||{}; if(document.body.classList.contains("lnv")) draw(); },()=>{});
   setInterval(()=>{ if(document.body.classList.contains("lnv")) draw(); },15000);
   return {draw, has};
 })();
