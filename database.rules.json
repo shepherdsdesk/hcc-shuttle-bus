@@ -204,6 +204,22 @@
           ".validate": "newData.isString() && newData.val().length <= 20"
         }
       }
+    },
+    "lineLive": {
+      ".read": true,
+      "$line": {
+        ".write": "(auth != null && root.child('drivers').child(auth.uid).child('pin').exists() && root.child('pins').child(root.child('drivers').child(auth.uid).child('pin').val()).child('slot').val() === 'line/' + $line) || ((((auth != null && auth.token.email != null && (auth.token.email_verified == true || auth.token.email.endsWith('@hccshuttle.app')) && root.child('admins').child(auth.token.email.replace('.', ',')).exists()) && (root.child('admins').child(auth.token.email.replace('.', ',')).child('role').val() !== 'staff' || root.child('admins').child(auth.token.email.replace('.', ',')).child('perm').child('times').val() === true))) && !newData.exists())",
+        ".validate": "!newData.exists() || (newData.child('ev').isString() && (newData.child('st').val() === 'run' || newData.child('st').val() === 'done') && newData.child('ts').isNumber() && newData.child('uid').val() === auth.uid)"
+      }
+    },
+    "lineGeo": {
+      ".read": true,
+      "$line": {
+        ".write": "(auth != null && root.child('drivers').child(auth.uid).child('pin').exists() && root.child('pins').child(root.child('drivers').child(auth.uid).child('pin').val()).child('slot').val() === 'line/' + $line) || (((auth != null && auth.token.email != null && (auth.token.email_verified == true || auth.token.email.endsWith('@hccshuttle.app')) && root.child('admins').child(auth.token.email.replace('.', ',')).exists()) && (root.child('admins').child(auth.token.email.replace('.', ',')).child('role').val() !== 'staff' || root.child('admins').child(auth.token.email.replace('.', ',')).child('perm').child('times').val() === true)))",
+        "$stop": {
+          ".validate": "!newData.exists() || (newData.child('lat').isNumber() && newData.child('lng').isNumber())"
+        }
+      }
     }
   }
 }

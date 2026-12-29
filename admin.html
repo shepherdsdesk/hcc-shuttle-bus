@@ -1901,7 +1901,7 @@ function drawReq(){
   const rows=list.filter(r=>RQ.f==="all"||(r.st||"new")===RQ.f);
   $("rqList").innerHTML=rows.map(r=>{ const st=r.st||"new", k=new Date((r.ts||0)+9*3600e3);
     const when=`${k.getUTCMonth()+1}/${k.getUTCDate()} ${String(k.getUTCHours()).padStart(2,"0")}:${String(k.getUTCMinutes()).padStart(2,"0")}`;
-    const rt=r.route&&ROUTES[r.route]?ROUTES[r.route].name:"";
+    const rt=r.route?rtName(r.route):"";
     const who=(r.name||r.phone)?`<span class="rqchip">답 요청 · ${esc(r.name||"")} ${r.phone?`<a href="tel:${esc(String(r.phone).replace(/[^0-9]/g,""))}">${esc(r.phone)}</a>`:""}</span>`:'<span class="rqchip">이름 없음</span>';
     return `<div class="rqc st-${st}" data-rk="${esc(r.k)}"><div class="rqh"><span class="cat">${esc(r.cat||"기타")}</span>${rt?`<span class="rqchip">${esc(rt)}</span>`:""}<span>${when}</span>${who}<span class="rqchip" style="margin-left:auto">${RQ_ST[st]}</span></div>
       ${r.text?`<div class="rqt">${esc(r.text)}</div>`:""}
@@ -2504,8 +2504,11 @@ $("vehicles").addEventListener("change",async e=>{ const kk=e.target.closest("[d
   try{ await saveBuses(r,l); toast("메모를 저장했습니다"); }catch(_){ toast("저장하지 못했습니다"); } });
 
 // ---------- 배정 ----------
+function lineOpts(cur){ const L=lnLines(), nos=Object.keys(L).map(Number).filter(n=>n>0).sort((a,b)=>a-b); if(!nos.length) return "";
+  return `<optgroup label="노선버스">`+nos.map(n=>`<option value="line/${n}" ${cur==="line/"+n?"selected":""}>노선 ${n}호 · ${esc(L[n].name||"")}</option>`).join("")+`</optgroup>`; }
+const rtName=r=> r==="line" ? "노선버스" : (ROUTES[r]?ROUTES[r].name:"");
 function asgOptions(cur){
-  return `<option value="">배정 안 함</option>`+["yatap","park"].map(r=>`<optgroup label="${ROUTES[r].name}">`+busesFor(r).map(v=>`<option value="${r}/${v.no}" ${cur===r+"/"+v.no?"selected":""}>${ROUTES[r].name} ${v.no}호차${v.memo?" · "+esc(v.memo):""}</option>`).join("")+`</optgroup>`).join("");
+  return `<option value="">배정 안 함</option>`+lineOpts(cur)+["yatap","park"].map(r=>`<optgroup label="${ROUTES[r].name}">`+busesFor(r).map(v=>`<option value="${r}/${v.no}" ${cur===r+"/"+v.no?"selected":""}>${ROUTES[r].name} ${v.no}호차${v.memo?" · "+esc(v.memo):""}</option>`).join("")+`</optgroup>`).join("");
 }
 const asgData=val=>{ const [route,b]=(val||"").split("/"); return route&&b ? {route, bus:+b, slot:`${route}/${+b}`} : {route:null,bus:null,slot:null}; };
 function sameSlot(pin,slot){ return Object.entries(A.pins).filter(([p,v])=>p!==pin && v && v.slot===slot).map(([,v])=>v.name||"이름 없음"); }
@@ -2513,13 +2516,13 @@ async function assign(pin,val){
   const d=asgData(val);
   try{ await update(ref(db,"pins/"+pin),d);
     const dup = d.slot ? sameSlot(pin,d.slot) : [];
-    toast(d.slot ? `${A.pins[pin]?.name||""} 기사님 → ${ROUTES[d.route].name} ${d.bus}호차 배정${dup.length?` (같은 차량: ${dup.join(", ")})`:''}` : "배정을 풀었습니다");
+    toast(d.slot ? `${A.pins[pin]?.name||""} 기사님 → ${rtName(d.route)} ${d.bus}호차 배정${dup.length?` (같은 차량: ${dup.join(", ")})`:''}` : "배정을 풀었습니다");
   }catch(_){ toast("배정하지 못했습니다"); }
 }
 // ---------- 문자로 배차 보내기 (관리자 휴대폰 문자 앱) ----------
-const driverUrl=pin=> location.origin + location.pathname.replace(/[^/]*$/,"") + "driver.html#c=" + pin;
+const driverUrl=pin=> location.origin + location.pathname.replace(/[^/]*$/,"") + (((A.pins[pin]||{}).route==="line")?"route-driver.html":"driver.html") + "#c=" + pin;
 function smsText(pin){
-  const v=A.pins[pin]||{}, car = v.route&&v.bus ? `${ROUTES[v.route].name} ${v.bus}호차` : "셔틀";
+  const v=A.pins[pin]||{}, car = v.route&&v.bus ? `${rtName(v.route)} ${v.bus}호차` : "셔틀";
   return `[${brandOf(A.config).short} 셔틀버스] ${v.name||""} 기사님, ${car} 운행을 부탁드립니다.\n\n드라이버 앱: ${driverUrl(pin)}\n인증번호: ${pin}\n\n주소를 누르면 인증번호가 자동으로 들어갑니다. 운행 중에는 화면을 켜 두시고, 마치면 ‘운행 종료’를 눌러 주세요. 감사합니다.`;
 }
 let smsPin=null;
@@ -3072,7 +3075,7 @@ $("aTbl").addEventListener("change",async e=>{ const c=e.target.closest("[data-a
   try{ await set(ref(db,`admins/${c.dataset.k}/perm/${c.dataset.aperm}`),c.checked||null); toast("권한을 바꿨습니다"); }catch(_){ toast("바꾸지 못했습니다"); c.checked=!c.checked; } });
 // ===== 새 버전 확인: GitHub에 새 파일을 올리면, 열려 있는 화면도 새 버전으로 바뀌게 함 =====
 // (홈 화면 앱은 껐다 켜도 예전 화면이 남아 있을 수 있어서, 이 파일을 캐시 없이 다시 받아 버전 글자를 비교)
-const APP_VER="20261229-190611";
+const APP_VER="20261229-192749";
 const UPD={found:false};
 function updMode(){ return "ask"; }   // auto: 조용히 새로고침 · ask: 위에 안내 띠
 function updBusy(){ try{ return false; }catch(_){ return false; } }

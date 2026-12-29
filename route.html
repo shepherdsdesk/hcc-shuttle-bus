@@ -59,18 +59,38 @@
   .hero .pick{margin-top:8px;font-size:14.5px;color:var(--navy-2);line-height:1.5}
 
   /* 정류장 목록 */
-  .stops{list-style:none;margin:0;padding:0}
-  .stops li{display:flex;align-items:center;gap:12px;padding:11px 4px;border-top:1px solid var(--line);cursor:pointer}
-  .stops li:first-child{border-top:0}
-  .stops .k{flex:none;width:26px;height:26px;border-radius:50%;background:#EEF2FB;color:var(--navy);font-size:12.5px;font-weight:800;display:grid;place-items:center}
+  /* 노선도: 정류장을 세로 줄로 잇고, 지난 구간은 진하게, 버스는 줄 위를 따라 내려감 */
+  .rail{position:relative}
+  .stops{list-style:none;margin:0;padding:0;position:relative}
+  .stops li{position:relative;display:flex;align-items:center;gap:12px;padding:12px 4px 12px 0;min-height:52px;cursor:pointer}
+  .stops li::before{content:"";position:absolute;left:12px;top:0;bottom:0;width:4px;margin-left:-2px;background:#DDE3EE}
+  .stops li:first-child::before{top:50%}
+  .stops li:last-child::before{bottom:50%}
+  .stops li.past::before{background:var(--navy)}
+  .stops li.half::before{background:linear-gradient(var(--navy) 50%,#DDE3EE 50%)}
+  .stops li:first-child.half::before{background:#DDE3EE}
+  .stops .k{position:relative;z-index:1;flex:none;width:26px;height:26px;border-radius:50%;background:#fff;border:3px solid #C3CCDB;color:var(--sub);font-size:11.5px;font-weight:800;display:grid;place-items:center}
+  .stops li.past .k,.stops li.half .k{border-color:var(--navy);background:var(--navy);color:#fff}
   .stops .n{flex:1;min-width:0;font-size:15.5px;font-weight:600;line-height:1.35;word-break:keep-all}
-  .stops .tm{flex:none;font-size:17px;font-weight:800;font-variant-numeric:tabular-nums}
+  .stops li.past .n{color:var(--sub)}
+  .stops .tm{flex:none;text-align:right;font-size:17px;font-weight:800;font-variant-numeric:tabular-nums;line-height:1.2}
+  .stops .tm small{display:block;font-size:12px;font-weight:700;color:#B45309}
   .stops .tm.none{font-size:13px;font-weight:600;color:var(--sub)}
-  .stops li.mine{background:var(--amber-bg);border-radius:12px;border-top-color:transparent}
-  .stops li.mine + li{border-top-color:transparent}
-  .stops li.mine .k{background:var(--amber);color:#fff}
+  .stops li.mine{background:var(--amber-bg);border-radius:12px}
+  .stops li.mine .k{border-color:var(--amber);background:var(--amber);color:#fff}
   .stops li.mine .n::after{content:"내 정류장";margin-left:7px;font-size:11.5px;font-weight:800;color:var(--amber-ink);background:#fff;border-radius:999px;padding:1px 7px;vertical-align:1px}
-
+  .busdot{position:absolute;left:-3px;z-index:3;width:32px;height:32px;margin-top:-16px;border-radius:50%;background:var(--amber);border:3px solid #fff;box-shadow:0 3px 10px rgba(15,23,42,.35);display:grid;place-items:center;transition:top 1.2s ease;pointer-events:none}
+  .busdot svg{width:17px;height:17px}
+  .busdot::after{content:"";position:absolute;inset:-6px;border-radius:50%;border:2px solid var(--amber);opacity:.6;animation:ping 1.6s ease-out infinite}
+  @keyframes ping{from{transform:scale(.8);opacity:.7}to{transform:scale(1.5);opacity:0}}
+  @media (prefers-reduced-motion:reduce){ .busdot{transition:none} .busdot::after{animation:none} }
+  /* 운행 상태 */
+  .live{margin-top:10px;background:rgba(255,255,255,.1);border-radius:12px;padding:9px 12px;font-size:14px;font-weight:700;line-height:1.5;display:flex;gap:8px;align-items:flex-start}
+  .live i{flex:none;width:9px;height:9px;border-radius:50%;background:#94A3B8;margin-top:6px}
+  .live.run i{background:#22C55E;box-shadow:0 0 0 4px rgba(34,197,94,.25)}
+  .live.done i{background:#94A3B8}
+  .alertbtn{margin-top:10px;width:100%;border:1px solid rgba(255,255,255,.35);background:transparent;color:#fff;border-radius:12px;padding:10px;font-size:14px;font-weight:800;cursor:pointer}
+  .alertbtn.on{background:#fff;color:var(--navy)}
   .drv{display:flex;align-items:center;gap:12px}
   .drv .l{flex:1}
   .drv b{font-size:16px}
@@ -108,11 +128,13 @@
       <div class="top"><span class="no" id="hNo"></span><span class="nm" id="hNm"></span><button class="chg" id="chg" type="button">노선 바꾸기</button></div>
       <div class="ev" id="hEv"></div>
       <div id="hMy" class="my hide"><div class="l"><div class="st" id="hSt"></div><div class="t" id="hT"></div></div><div class="left" id="hLeft"></div></div>
+      <div id="hLive" class="live hide"><i></i><span id="hLiveT"></span></div>
+      <button type="button" class="alertbtn hide" id="alertBtn">버스가 출발하고 가까워지면 알려 주기</button>
       <div id="hPick" class="pick hide">아래 목록에서 <b>내 정류장</b>을 눌러 두시면 여기에 출발 시간이 크게 나옵니다.</div>
     </div>
     <div class="card">
       <h2>정류장 · 출발 시간 <small>교회 가는 길</small></h2>
-      <ul class="stops" id="stops"></ul>
+      <div class="rail"><ul class="stops" id="stops"></ul><div class="busdot hide" id="busdot" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="3" width="14" height="14" rx="3"/><path d="M5 10h14M8 20v-3M16 20v-3"/></svg></div></div>
     </div>
     <div class="card drv hide" id="drvCard">
       <div class="l"><b id="drvName"></b><small>이 노선을 운행하시는 기사님</small></div>
@@ -165,6 +187,55 @@ function evList(){ return Object.entries(SCHEDS).filter(([,s])=>s&&s.lines).map(
   .sort((a,b)=> (a.nd?a.nd.i:999)-(b.nd?b.nd.i:999) || (a.s.ord||0)-(b.s.ord||0)); }
 function dayLabel(nd){ if(!nd) return ""; if(nd.i===0) return "오늘"; if(nd.i===1) return "내일"; return `${nd.o.m}월 ${nd.o.d}일 (${DOW[nd.o.day]})`; }
 
+// ---------- 운행 상태 (기사님 앱 → lineLive/{호차}) ----------
+let LIVE={}, GEOS={};
+const toMin=t=>{ const m=/^(\d{1,2}):(\d{2})$/.exec(t||""); return m? +m[1]*60+ +m[2] : null; };
+const hm=x=>{ x=((Math.round(x)%1440)+1440)%1440; return String(Math.floor(x/60)).padStart(2,"0")+":"+String(x%60).padStart(2,"0"); };
+const minOf=ms=>kst(ms).min;
+const dMin=(a,b)=>((a-b+1440+720)%1440)-720;    // 자정을 넘어도 맞게 뺄셈
+const geoKey=n=>String(n).replace(/[.#$/\[\]]/g,"_").slice(0,80);
+function gdist(a,b){ const R=6371000,r=Math.PI/180,dA=(b.lat-a.lat)*r,dO=(b.lng-a.lng)*r; const h=Math.sin(dA/2)**2+Math.cos(a.lat*r)*Math.cos(b.lat*r)*Math.sin(dO/2)**2; return 2*R*Math.asin(Math.sqrt(h)); }
+function liveState(stops, nd){
+  const v=LIVE[S.line]; const out={run:false,done:false,si:-1,delay:0,f:0,text:""};
+  const fresh = v && v.ev===S.ev && v.ts && Date.now()-v.ts < 3*3600e3;
+  if(!fresh){ if(nd && nd.i===0 && stops[0] && stops[0].t){ const r=dMin(toMin(stops[0].t), kst().min); out.text = r>0? `아직 출발 전입니다 · 첫 정류장 <b>${esc(stops[0].t)}</b> 출발 예정` : "기사님 앱 연결을 기다리는 중입니다 · 시간표대로 운행합니다"; } return out; }
+  if(v.st==="done"){ out.done=true; out.text="오늘 운행을 마쳤습니다"; return out; }
+  out.run=true; out.si = typeof v.si==="number"? v.si : -1;
+  if(out.si>=0 && v.sit && stops[out.si] && toMin(stops[out.si].t)!=null) out.delay=dMin(minOf(v.sit), toMin(stops[out.si].t));
+  else if(v.dep && stops[0] && toMin(stops[0].t)!=null) out.delay=Math.max(0, dMin(minOf(v.dep), toMin(stops[0].t)));
+  if(out.delay<-10 || out.delay>90) out.delay=0;
+  // 다음 정류장까지 얼마나 왔는지 (위치가 있고 두 정류장 위치를 알면 거리로, 아니면 시간표로)
+  const a=stops[out.si], b=stops[out.si+1], G=GEOS[S.line]||{};
+  if(b){ const ga=a&&G[geoKey(a.n)], gb=G[geoKey(b.n)];
+    if(v.lat && Date.now()-v.ts<120e3 && gb){ const pos={lat:v.lat,lng:v.lng}; const d2=gdist(pos,gb), d1= ga? gdist(ga,pos) : null; out.f = d1!=null? Math.min(.9, d1/(d1+d2||1)) : (d2<150?.85:.4); }
+    else { const t0 = a&&toMin(a.t)!=null? toMin(a.t)+out.delay : (v.dep? minOf(v.dep) : null), t1=toMin(b.t)!=null? toMin(b.t)+out.delay : null;
+      if(t0!=null && t1!=null && t1>t0) out.f=Math.max(0,Math.min(.9, dMin(kst().min,t0)/(t1-t0))); else out.f=.4; } }
+  const dtx = out.delay>1? `${out.delay}분 늦게` : out.delay<-1? `${-out.delay}분 일찍` : "시간표대로";
+  const where = out.si<0? `첫 정류장 <b>${esc(stops[0]?stops[0].n:"")}</b>으로 가는 중` : b? `<b>${esc(a.n)}</b> 지나서 <b>${esc(b.n)}</b>으로 가는 중` : "모든 정류장을 지나 교회로 가는 중";
+  const stale = v.lat && Date.now()-v.ts>180e3 ? " · 위치 신호가 잠시 끊겼어요" : "";
+  out.text = `${esc(S.line)}호 운행 중 · ${dtx} 오고 있어요<br>${where}${stale}`;
+  return out;
+}
+// 노선도 위에 버스 놓기: 지난 정류장과 다음 정류장 사이, 온 만큼
+function placeBus(L){ const bd=$("busdot"); if(!L.run){ bd.classList.add("hide"); return; }
+  const lis=$("stops").children; if(!lis.length){ bd.classList.add("hide"); return; }
+  const c=el=>el.offsetTop+el.offsetHeight/2;
+  let y; if(L.si<0) y=c(lis[0])-Math.max(18,(1-L.f)*40); else if(L.si>=lis.length-1) y=c(lis[lis.length-1])+14; else y=c(lis[L.si])+(c(lis[L.si+1])-c(lis[L.si]))*L.f;
+  bd.style.top=y+"px"; bd.classList.remove("hide"); }
+// ---------- 알림: 출발했을 때 · 내 정류장 3분 전 (화면이 켜져 있거나 알림을 허용했을 때) ----------
+const ALERT={on:{}, said:{}};
+try{ ALERT.on=JSON.parse(store.get("hccLineAlert")||"{}")||{}; }catch(_){}
+let actx=null;
+function beep(){ try{ actx=actx||new (window.AudioContext||window.webkitAudioContext)(); const t=actx.currentTime;
+  [[880,0],[1175,.18]].forEach(([f,d])=>{ const o=actx.createOscillator(), g=actx.createGain(); o.frequency.value=f; o.connect(g); g.connect(actx.destination);
+    g.gain.setValueAtTime(.0001,t+d); g.gain.exponentialRampToValueAtTime(.35,t+d+.02); g.gain.exponentialRampToValueAtTime(.0001,t+d+.35); o.start(t+d); o.stop(t+d+.4); }); }catch(_){} }
+function notify(title,body){ beep(); try{ navigator.vibrate&&navigator.vibrate([200,100,200]); }catch(_){}
+  try{ const u=new SpeechSynthesisUtterance(body); u.lang="ko-KR"; u.rate=.95; speechSynthesis.speak(u); }catch(_){}
+  try{ if("Notification" in window && Notification.permission==="granted" && document.visibilityState!=="visible") new Notification(title,{body, icon:"icon-192.png", tag:"hccline"}); }catch(_){} }
+function alertCheck(L, r, stopName){ if(!ALERT.on[S.line]) return; const v=LIVE[S.line]; if(!v||!L.run) return;
+  const k=S.line+"/"+(v.dep||0);
+  if(!ALERT.said[k+"d"]){ ALERT.said[k+"d"]=1; if(Date.now()-(v.dep||0)<20*60e3) notify(`${S.line}호 출발`, `${S.line}호 버스가 출발했습니다. ${stopName}까지 약 ${Math.max(1,r)}분 남았습니다.`); }
+  if(r<=3 && r>-2 && !ALERT.said[k+"n"]){ ALERT.said[k+"n"]=1; notify(`${S.line}호 곧 도착`, `${S.line}호 버스가 곧 도착합니다. ${stopName}에서 기다려 주세요.`); } }
 function draw(){
   if(!gotL || !gotS) return;
   $("loading").classList.add("hide");
@@ -191,16 +262,32 @@ function draw(){
     $("stops").innerHTML=`<li style="cursor:default"><span class="n" style="color:var(--sub)">운행 없음</span></li>`;
     $("drvCard").classList.add("hide"); $("retCard").classList.add("hide"); return;
   }
-  const stops=D.stops||[], myKey=S.line, my=S.stop[myKey];
+  const stops=D.stops||[], my=S.stop[S.line];
   const mi=stops.findIndex(s=>s.n===my);
-  $("stops").innerHTML=stops.map((s,i)=>`<li data-si="${i}" class="${i===mi?"mine":""}"><span class="k">${i+1}</span><span class="n">${esc(s.n)}</span><span class="tm${s.t?"":" none"}">${s.t?esc(s.t):"시간 미정"}</span></li>`).join("");
+  const LV=liveState(stops, nd);   // 기사님 앱이 보낸 운행 상태 (출발 · 지난 정류장 · 늦은 분)
+  const dl=LV.delay||0;
+  $("stops").innerHTML=stops.map((s,i)=>{ const cls=[i===mi?"mine":"", LV.run&&i<=LV.si?"past":"", LV.run&&i===LV.si+1&&LV.si>=0?"half":""].join(" ");
+    const exp = LV.run && i>LV.si && s.t && dl ? hm(toMin(s.t)+dl) : "";
+    return `<li data-si="${i}" class="${cls}"><span class="k">${LV.run&&i<=LV.si?"✓":i+1}</span><span class="n">${esc(s.n)}</span><span class="tm${s.t?"":" none"}">${s.t?esc(s.t):"시간 미정"}${exp?`<small>예상 ${exp}</small>`:""}</span></li>`; }).join("");
+  placeBus(LV);
+  // 운행 상태 줄
+  const lv=$("hLive");
+  if(LV.text){ lv.classList.remove("hide"); lv.className="live "+(LV.run?"run":LV.done?"done":""); $("hLiveT").innerHTML=LV.text; } else lv.classList.add("hide");
+  $("alertBtn").classList.toggle("hide", !(nd && nd.i===0) || mi<0 || LV.done);
+  $("alertBtn").classList.toggle("on", !!ALERT.on[S.line]);
+  $("alertBtn").textContent = ALERT.on[S.line] ? "알림 켜짐 · 출발과 도착 3분 전에 알려 드려요 (끄기)" : "버스가 출발하고 가까워지면 알려 주기";
   if(mi>=0){
     const s=stops[mi]; $("hMy").classList.remove("hide"); $("hPick").classList.add("hide");
-    $("hSt").textContent=s.n+" 출발"; $("hT").textContent=s.t||"시간 미정";
-    let left=""; if(nd && s.t && /^\d{1,2}:\d{2}$/.test(s.t)){ const [h,m]=s.t.split(":").map(Number), t=h*60+m;
-      if(nd.i===0){ const r=t-kst().min; left = r>60? `${Math.floor(r/60)}시간 ${r%60}분 후` : r>0? `${r}분 후` : r>-5? "곧 출발" : "지났습니다"; }
+    let left="", big=s.t||"시간 미정", lbl=s.n+" 출발";
+    const t=toMin(s.t);
+    if(LV.run && mi<=LV.si){ big="지나감"; left="버스가 내 정류장을 지났습니다"; }
+    else if(LV.done){ left="운행을 마쳤습니다"; }
+    else if(nd && t!=null){
+      if(nd.i===0){ const et=t+dl, r=et-kst().min; if(LV.run && dl){ big=hm(et); lbl=s.n+" 도착 예상"; }
+        left = r>60? `${Math.floor(r/60)}시간 ${r%60}분 후` : r>0? `약 ${r}분 후` : r>-5? "곧 도착" : (LV.run?"곧 도착":"지났습니다");
+        alertCheck(LV, r, s.n); }
       else left=dayLabel(nd); }
-    $("hLeft").textContent=left;
+    $("hSt").textContent=lbl; $("hT").textContent=big; $("hLeft").textContent=left;
   } else { $("hMy").classList.add("hide"); $("hPick").classList.remove("hide"); $("hPick").innerHTML='아래 목록에서 <b>내 정류장</b>을 눌러 두시면 여기에 출발 시간이 크게 나옵니다.'; }
   if(D.drv){ $("drvCard").classList.remove("hide"); $("drvName").textContent=D.drv+" 기사님"; }
   else $("drvCard").classList.add("hide");
@@ -209,6 +296,11 @@ function draw(){
 
 $("evs").addEventListener("click",e=>{ const b=e.target.closest("[data-ev]"); if(!b) return; S.ev=b.dataset.ev; draw(); });
 $("grid").addEventListener("click",e=>{ const b=e.target.closest("[data-line]"); if(!b) return; S.line=b.dataset.line; store.set("hccLine",S.line); draw(); scrollTo({top:0,behavior:"smooth"}); });
+$("alertBtn").onclick=async()=>{ const on=!ALERT.on[S.line]; ALERT.on[S.line]=on; store.set("hccLineAlert",JSON.stringify(ALERT.on));
+  if(on){ beep(); try{ if("Notification" in window && Notification.permission==="default") await Notification.requestPermission(); }catch(_){} }
+  draw(); };
+onValue(ref(db,"lineLive"), s=>{ LIVE=norm(s.val()); draw(); }, ()=>{});
+onValue(ref(db,"lineGeo"), s=>{ GEOS=norm(s.val()); draw(); }, ()=>{});
 $("chg").onclick=()=>{ S.line=null; draw(); scrollTo({top:0,behavior:"smooth"}); };
 $("stops").addEventListener("click",e=>{ const li=e.target.closest("[data-si]"); if(!li) return; const sc=SCHEDS[S.ev], D=sc&&sc.lines&&sc.lines[S.line]; if(!D) return;
   const s=D.stops[+li.dataset.si]; S.stop[S.line] = S.stop[S.line]===s.n ? undefined : s.n; store.set("hccLineStop",JSON.stringify(S.stop)); draw();
@@ -225,10 +317,10 @@ function mix(){ const noSrv=!srvS || !Object.keys(srvS).length; if(noSrv && !def
   draw(); }
 onValue(ref(db,"config/lines"), s=>{ srvL=s.val(); gotL=true; mix(); }, ()=>{ gotL=true; mix(); });
 onValue(ref(db,"config/lineScheds"), s=>{ srvS=s.val(); gotS=true; mix(); }, ()=>{ gotS=true; mix(); });
-setInterval(draw, 30000);
+setInterval(draw, 20000);
 
 // ===== 새 버전 확인 =====
-const APP_VER="20261229-190611";
+const APP_VER="20261229-192749";
 const UPD={found:false};
 async function checkUpdate(){
   if(UPD.found || location.protocol==="file:") return;
