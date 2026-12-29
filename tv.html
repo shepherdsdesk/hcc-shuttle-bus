@@ -877,6 +877,30 @@ body.ma.ma.ma.ma.pside.mx-poster:not(.rest) .boards,body.ma.ma.ma.ma.pside.mx-al
 body.ma.ma.ma.ma.pside.mx-split:not(.rest) .poster{grid-area:ptr}
 body.ma.ma.ma.ma.pside.mx-split:not(.rest):not(.portrait) .main{grid-template-rows:minmax(0,1fr) minmax(0,1.15fr)!important;grid-template-areas:"map boards" "map ptr"!important}
 body.ma.ma.ma.ma.portrait.pside.mx-split:not(.rest) .main{grid-template-columns:minmax(0,1fr) minmax(0,1fr)!important;grid-template-rows:minmax(0,1.5fr) minmax(0,1fr)!important;grid-template-areas:"map map" "boards ptr"!important}
+
+/* ===== 노선버스 화면 (관리자 → TV 화면 → 화면 구성: 노선버스 / 셔틀·노선 번갈아) ===== */
+.lnboard{display:none}
+body.lnv .main{display:flex!important;flex-direction:column}
+body.lnv .main>*:not(.lnboard){display:none!important}
+body.lnv .lnboard{display:flex;flex-direction:column;gap:1.6vmin;flex:1;min-height:0}
+.lnhd{display:flex;align-items:baseline;gap:2vmin;padding:0 .4vmin}
+.lnhd b{font-size:4.2vmin;font-weight:900}
+.lnhd span{font-size:2.6vmin;color:var(--sub);font-weight:700}
+.lnhd em{margin-left:auto;font-style:normal;font-size:2.2vmin;color:var(--sub)}
+.lngrid{flex:1;min-height:0;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:1.4vmin}
+body.portrait .lngrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.lncard{background:var(--card);border:1px solid var(--line);border-radius:1.6vmin;padding:1.6vmin 1.8vmin;display:flex;flex-direction:column;gap:.7vmin;min-height:0;overflow:hidden}
+.lncard .t{display:flex;align-items:baseline;gap:1vmin}
+.lncard .t b{font-size:3.6vmin;font-weight:900;color:var(--y)}
+.lncard .t span{font-size:2.3vmin;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lncard .st{font-size:2.2vmin;font-weight:800;color:var(--sub)}
+.lncard .wh{font-size:2.1vmin;line-height:1.35;font-weight:600;overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.lncard .bar{margin-top:auto;height:.9vmin;border-radius:1vmin;background:var(--line);overflow:hidden}
+.lncard .bar i{display:block;height:100%;width:0;background:var(--y);border-radius:1vmin;transition:width .8s}
+.lncard.run{border-color:var(--y)}
+.lncard.run .st{color:var(--y)}
+.lncard.done{opacity:.55}
+.lnnone{flex:1;display:flex;align-items:center;justify-content:center;font-size:3.4vmin;color:var(--sub);font-weight:700}
 </style>
 </head>
 <body>
@@ -906,6 +930,7 @@ body.ma.ma.ma.ma.portrait.pside.mx-split:not(.rest) .main{grid-template-columns:
     <section class="nextbox hide" id="nextBox"></section>
     <section class="poster hide" id="poster" aria-label="교회 행사 안내"><div class="pbg" id="pBg"></div><div class="pbg" id="pBg2"></div><div class="pslides" id="pSlides"></div><div class="pdots" id="pDots"></div><div class="pvid" id="pVid"><div class="pvin" id="pVidIn"></div><div class="vwait"><i></i><span>예배 영상을 연결하고 있습니다</span></div><span class="vlive"><i></i>실시간</span></div></section>
     <section class="restbox hide" id="restBox"></section>
+    <section class="lnboard" id="lnBoard" aria-label="노선버스 운행 안내"></section>
   </div>
   <div class="ticker hide" id="ticker"><div class="tag"><i></i><span id="tkTag">교회 소식</span></div><div class="tk-view"><div class="tk-track" id="tkTrack"></div></div><i class="shine"></i></div>
   <footer>
@@ -2201,12 +2226,16 @@ let WX_ON=true;
 // full 전체 · ma 지도 + 도착 안내(운행 중인 버스가 없으면 그 자리에 시간표) · mt 지도 + 시간표
 let VIEW="full";
 function anyRunning(){ try{ return RT.some(r=>liveBuses(r).length>0); }catch(_){ return true; } }
-function applyView(){ const v= VIEW==="ma" ? (anyRunning()?"ma":"mt") : VIEW;
+function applyView(){ let v= VIEW==="ma" ? (anyRunning()?"ma":"mt") : VIEW;
+  // 노선버스 화면: ln 늘 · alt 셔틀 화면과 30초씩 번갈아 (오늘 노선 운행이 없으면 셔틀 화면만)
+  const lnOn = VIEW==="ln" || (VIEW==="alt" && LNV && LNV.has() && Math.floor(Date.now()/30000)%2===1);
+  if(VIEW==="ln"||VIEW==="alt") v="full";
+  if(document.body.classList.contains("lnv")!==lnOn){ document.body.classList.toggle("lnv",lnOn); if(lnOn&&LNV) LNV.draw(); else setTimeout(()=>{ try{ window.dispatchEvent(new Event("resize")); }catch(_){} },80); }
   const b=document.body, was=(b.classList.contains("ma")?"ma":b.classList.contains("mt")?"mt":"full");
   if(was!==v){ b.classList.toggle("ma",v==="ma"); b.classList.toggle("mt",v==="mt"); setTimeout(()=>{ try{ window.dispatchEvent(new Event("resize")); }catch(_){} },80); } }
-setInterval(applyView,15000);
+setInterval(applyView,5000);
 function applyLook(L){
-  VIEW=["full","ma","mt"].includes(L.view)?L.view:"full"; applyView();
+  VIEW=["full","ma","mt","ln","alt"].includes(L.view)?L.view:"full"; applyView();
   applyMapColors(L.mapc||{});
   const f=FONT_FAM[L.font]?L.font:"pretendard";
   if(FONT_CSS[f] && !document.getElementById("ff-"+f)){ const l=document.createElement("link"); l.rel="stylesheet"; l.id="ff-"+f; l.href=FONT_CSS[f]; document.head.appendChild(l); }
@@ -2272,7 +2301,7 @@ try{
 })();
 // ===== 새 버전 확인: GitHub에 새 파일을 올리면, 열려 있는 화면도 새 버전으로 바뀌게 함 =====
 // (홈 화면 앱은 껐다 켜도 예전 화면이 남아 있을 수 있어서, 이 파일을 캐시 없이 다시 받아 버전 글자를 비교)
-const APP_VER="20261229-205849";
+const APP_VER="20261229-213826";
 const UPD={found:false};
 function updMode(){ return "auto"; }   // auto: 조용히 새로고침 · ask: 위에 안내 띠
 function updBusy(){ try{ return false; }catch(_){ return false; } }
@@ -2292,6 +2321,50 @@ async function checkUpdate(){
 setTimeout(checkUpdate,4000); setInterval(checkUpdate,10*60*1000);
 document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible"){ if(UPD.found) updApply(); else checkUpdate(); } });
 setInterval(()=>{ if(UPD.found) updApply(); },60*1000);
+
+// ================= 노선버스 화면 (route.html과 같은 데이터: config/lines · config/lineScheds · lineLive) =================
+var LNV=(()=>{ let LINES={}, SCHEDS={}, LIVE={}, DEF=null, srvL=null, srvS=null, srvVer=null;
+  const kst=ms=>{ const d=new Date((ms||Date.now()+DEMO_OFF)+9*3600e3); return {y:d.getUTCFullYear(),m:d.getUTCMonth()+1,d:d.getUTCDate(),day:d.getUTCDay(),min:d.getUTCHours()*60+d.getUTCMinutes()}; };
+  const ymd=o=>`${o.y}-${String(o.m).padStart(2,"0")}-${String(o.d).padStart(2,"0")}`;
+  const toMin=t=>{ const m=/^(\d{1,2}):(\d{2})$/.exec(t||""); return m? +m[1]*60+ +m[2] : null; };
+  const dMin=(a,b)=>((a-b+1440+720)%1440)-720;
+  const norm=o=>{ if(Array.isArray(o)) return Object.fromEntries(o.map((v,i)=>[i,v]).filter(([,v])=>v)); return o||{}; };
+  const runsOn=(sc,k,o)=>{ const days=sc.days||[]; if((sc.dates||[]).includes(k)) return true;
+    if(sc.from&&sc.to) return k>=sc.from&&k<=sc.to&&(!days.length||days.includes(o.day)); return sc.type!=="special"&&days.includes(o.day); };
+  const span=sc=>{ let a=1e9,b=-1; for(const d of Object.values(sc.lines||{})) for(const x of (d&&d.stops)||[]){ const m=toMin(x.t); if(m!=null){ a=Math.min(a,m); b=Math.max(b,m); } } return b<0?null:[a,b]; };
+  // 오늘 운행표 가운데 지금 볼 것: 끝난 지 30분 안이면 그것, 아니면 다음 것 (오늘 것이 다 끝났으면 없음)
+  function pick(){ const o=kst(), k=ymd(o), cand=[];
+    for(const [id,sc] of Object.entries(SCHEDS)){ if(!sc||sc.show===false||!sc.lines||!runsOn(sc,k,o)) continue; const sp=span(sc); if(sp) cand.push({id,sc,a:sp[0],b:sp[1]}); }
+    cand.sort((x,y)=>x.a-y.a); const now=o.min;
+    return cand.find(c=>now<=c.b+30) || null; }
+  const has=()=>!!pick();
+  function mix(){ const srv=JSON.parse(JSON.stringify(srvS||{})), add=DEF&&(srvVer||1)<(DEF.ver||1);
+    if(DEF && (!srvS || add)) for(const [k,v] of Object.entries(DEF.lineScheds||{})) if(!srv[k]) srv[k]=JSON.parse(JSON.stringify(v));
+    LINES=Object.assign({}, DEF?norm(DEF.lines):{}, norm(srvL)); SCHEDS=srv;
+    for(const k in SCHEDS) if(SCHEDS[k]){ SCHEDS[k].lines=norm(SCHEDS[k].lines); if(!SCHEDS[k].type) SCHEDS[k].type=(SCHEDS[k].days||[]).length?"main":"special"; }
+    if(document.body.classList.contains("lnv")) draw(); }
+  function draw(){ const box=document.getElementById("lnBoard"); if(!box) return; const P=pick();
+    if(!P){ box.innerHTML='<div class="lnhd"><b>노선버스</b></div><div class="lnnone">오늘 남은 노선버스 운행이 없습니다</div>'; return; }
+    const sc=P.sc, o=kst(), nos=Object.keys(sc.lines).filter(n=>sc.lines[n]&&(sc.lines[n].stops||[]).length).map(Number).sort((a,b)=>a-b);
+    const cards=nos.map(n=>{ const D=sc.lines[n], st=D.stops||[], tag=D.tag||n+"호", nm=D.nm||(LINES[n]||{}).name||"";
+      const v=LIVE[n], fresh=v&&v.ev===P.id&&v.ts&&Date.now()-v.ts<3*3600e3; let cls="", stt="", wh="", f=0;
+      if(fresh&&v.st==="done"){ cls="done"; stt="운행을 마쳤습니다"; wh=""; f=1; }
+      else if(fresh){ cls="run"; const si=typeof v.si==="number"?v.si:-1; f=st.length>1?Math.max(0,si)/(st.length-1):0;
+        let dl=0; if(si>=0&&v.sit&&toMin(st[si].t)!=null) dl=dMin(kst(v.sit).min,toMin(st[si].t)); else if(v.dep&&toMin(st[0].t)!=null) dl=Math.max(0,dMin(kst(v.dep).min,toMin(st[0].t))); if(dl<-10||dl>90) dl=0;
+        stt="운행 중 · "+(dl>1?dl+"분 늦게":dl<-1?(-dl)+"분 일찍":"시간표대로");
+        wh= si<0? `${esc(st[0].n)}(으)로 가는 중` : st[si+1]? `${esc(st[si].n)} 지남 → ${esc(st[si+1].n)}` : "교회로 오는 중"; }
+      else { const t0=toMin(st[0].t), r=t0!=null?dMin(t0,o.min):null; stt= st[0].t? `첫 정류장 ${esc(st[0].t)} 출발` : "시간 미정"; wh= esc(st[0].n)+(r!=null&&r>0&&r<=90?` · ${r}분 뒤`:""); }
+      return `<div class="lncard ${cls}"><div class="t"><b>${esc(tag)}</b><span>${esc(nm)}</span></div><div class="st">${stt}</div><div class="wh">${wh}</div><div class="bar"><i style="width:${Math.round(f*100)}%"></i></div></div>`; }).join("");
+    const runN=nos.filter(n=>{ const v=LIVE[n]; return v&&v.ev===P.id&&v.st==="run"&&Date.now()-v.ts<3*3600e3; }).length;
+    box.innerHTML=`<div class="lnhd"><b>노선버스</b><span>${esc(sc.name||"")}</span><em>${runN?`지금 ${runN}대 운행 중`:"휴대폰으로 내 정류장 도착 시간을 확인하세요"}</em></div><div class="lngrid">${cards}</div>`; }
+  fetch("lines-default.json?v="+Math.floor(Date.now()/6e5),{cache:"no-cache"}).then(r=>r.ok?r.json():null).then(j=>{ DEF=j; mix(); }).catch(()=>{});
+  onValue(ref(db,"config/lineSeedVer"),x=>{ srvVer=x.val(); mix(); },()=>{});
+  onValue(ref(db,"config/lines"),x=>{ srvL=x.val(); mix(); },()=>{});
+  onValue(ref(db,"config/lineScheds"),x=>{ srvS=x.val(); mix(); },()=>{});
+  onValue(ref(db,"lineLive"),x=>{ LIVE=x.val()||{}; if(document.body.classList.contains("lnv")) draw(); },()=>{});
+  setInterval(()=>{ if(document.body.classList.contains("lnv")) draw(); },15000);
+  return {draw, has};
+})();
 </script>
 </body>
 </html>

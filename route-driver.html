@@ -254,7 +254,7 @@ async function afterLogin(){
 setInterval(()=>{ if(R.on) drawRun(); }, 30000);
 
 // ===== 새 버전 확인 (운행 중이 아닐 때만 새로고침) =====
-const APP_VER="20261229-205849";
+const APP_VER="20261229-213826";
 let UPD=false;
 async function checkUpdate(){ if(UPD || location.protocol==="file:") return;
   try{ const t=await (await fetch(location.pathname+"?_v="+Date.now(),{cache:"no-store"})).text(); const m=t.match(/const APP_VER="([^"]+)"/);

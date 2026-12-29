@@ -332,7 +332,7 @@ onValue(ref(db,"config/lineScheds"), s=>{ srvS=s.val(); gotS=true; mix(); }, ()=
 setInterval(draw, 20000);
 
 // ===== 새 버전 확인 =====
-const APP_VER="20261229-205849";
+const APP_VER="20261229-213826";
 const UPD={found:false};
 async function checkUpdate(){
   if(UPD.found || location.protocol==="file:") return;
