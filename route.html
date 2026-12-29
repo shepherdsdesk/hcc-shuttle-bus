@@ -35,6 +35,8 @@
   .chips button{flex:none;border:1px solid var(--line);background:#fff;border-radius:999px;padding:8px 14px;font-size:14px;font-weight:700;color:var(--sub);cursor:pointer}
   .chips button.on{background:var(--navy);border-color:var(--navy);color:#fff}
   .chips button i{font-style:normal;font-size:11.5px;margin-left:5px;padding:1px 6px;border-radius:999px;background:var(--amber);color:#fff;vertical-align:1px}
+  .chips button i.d{background:#EEF2FB;color:var(--navy)}
+  .chips button.on i.d{background:rgba(255,255,255,.2);color:#fff}
 
   /* 노선 고르기 */
   .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
@@ -178,13 +180,15 @@ try{ S.stop=JSON.parse(store.get("hccLineStop")||"{}")||{}; }catch(_){}
 if(DQ.get("r")){ S.line=String(parseInt(DQ.get("r"),10)); store.set("hccLine",S.line); }
 
 // 오늘·앞으로 운행하는 날 찾기 (날짜 지정이 요일보다 먼저)
-function nextDate(sc){ const now=kst(); let best=null;
-  for(let i=0;i<60;i++){ const o=kst(Date.now()+i*864e5), k=ymd(o);
-    if((sc.dates||[]).includes(k)) return {i,o,k};
-    if(!best && (sc.days||[]).includes(o.day) && !Object.values(SCHEDS).some(x=>x!==sc && (x.dates||[]).includes(k))) best={i,o,k}; }
-  return best; }
-function evList(){ return Object.entries(SCHEDS).filter(([,s])=>s&&s.lines).map(([id,s])=>({id,s,nd:nextDate(s)}))
-  .sort((a,b)=> (a.nd?a.nd.i:999)-(b.nd?b.nd.i:999) || (a.s.ord||0)-(b.s.ord||0)); }
+// 운행표 종류: 기본(매주 요일, 주일예배 등) · 특별(날짜·기간, 송구영신·특별새벽기도회 등)
+function runsOn(sc,k,o){ const days=sc.days||[];
+  if((sc.dates||[]).includes(k)) return true;
+  if(sc.from && sc.to) return k>=sc.from && k<=sc.to && (!days.length || days.includes(o.day));
+  return sc.type!=="special" && days.includes(o.day); }
+function nextDate(sc){ for(let i=0;i<120;i++){ const o=kst(Date.now()+i*864e5), k=ymd(o); if(runsOn(sc,k,o)) return {i,o,k}; } return null; }
+function evList(){ return Object.entries(SCHEDS).filter(([,s])=>s&&s.lines&&s.show!==false).map(([id,s])=>({id,s,nd:nextDate(s),sp:s.type==="special"}))
+  .filter(e=> !e.sp || (e.nd && e.nd.i<=45))
+  .sort((a,b)=> ((a.nd&&a.nd.i===0)?0:1)-((b.nd&&b.nd.i===0)?0:1) || (a.sp?1:0)-(b.sp?1:0) || (a.nd?a.nd.i:999)-(b.nd?b.nd.i:999) || (a.s.ord||0)-(b.s.ord||0)); }
 function dayLabel(nd){ if(!nd) return ""; if(nd.i===0) return "오늘"; if(nd.i===1) return "내일"; return `${nd.o.m}월 ${nd.o.d}일 (${DOW[nd.o.day]})`; }
 
 // ---------- 운행 상태 (기사님 앱 → lineLive/{호차}) ----------
@@ -243,7 +247,7 @@ function draw(){
   if(!evs.length){ $("none").classList.remove("hide"); $("vPick").classList.add("hide"); $("vLine").classList.add("hide"); $("evs").innerHTML=""; return; }
   $("none").classList.add("hide");
   if(!S.ev || !SCHEDS[S.ev]) S.ev=evs[0].id;
-  $("evs").innerHTML=evs.map(e=>`<button type="button" data-ev="${esc(e.id)}" class="${e.id===S.ev?"on":""}">${esc(e.s.name||"운행표")}${e.nd&&e.nd.i===0?"<i>오늘</i>":""}</button>`).join("");
+  $("evs").innerHTML=evs.map(e=>`<button type="button" data-ev="${esc(e.id)}" class="${e.id===S.ev?"on":""}">${esc(e.s.name||"운행표")}${e.nd&&e.nd.i===0?"<i>오늘</i>":e.sp&&e.nd?`<i class="d">${e.nd.o.m}/${e.nd.o.d}</i>`:""}</button>`).join("");
   const cur=evs.find(e=>e.id===S.ev), sc=cur.s, nd=cur.nd;
   const evTxt = `${sc.name||""}${sc.sub?" · "+sc.sub:(nd?" · "+dayLabel(nd):"")}`;
   const nos=Object.keys(LINES).map(Number).filter(n=>n>0).sort((a,b)=>a-b);
@@ -320,7 +324,7 @@ onValue(ref(db,"config/lineScheds"), s=>{ srvS=s.val(); gotS=true; mix(); }, ()=
 setInterval(draw, 20000);
 
 // ===== 새 버전 확인 =====
-const APP_VER="20261229-192749";
+const APP_VER="20261229-193613";
 const UPD={found:false};
 async function checkUpdate(){
   if(UPD.found || location.protocol==="file:") return;

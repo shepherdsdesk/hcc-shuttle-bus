@@ -964,7 +964,9 @@
      ]
     }
    },
-   "ord": 10
+   "ord": 10,
+   "type": "special",
+   "show": true
   }
  }
 }

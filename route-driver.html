@@ -145,9 +145,10 @@ function mix(){ const useDef=DEF && (!srvS || !Object.keys(srvS).length);
   drawReady(); }
 onValue(ref(db,"config/lines"), s=>{ srvL=s.val(); mix(); }, ()=>{});
 onValue(ref(db,"config/lineScheds"), s=>{ srvS=s.val(); mix(); }, ()=>{});
-function nextDate(sc){ for(let i=0;i<14;i++){ const o=kst(now()+i*864e5), k=ymd(o);
-    if((sc.dates||[]).includes(k)) return i;
-    if((sc.days||[]).includes(o.day) && !Object.values(SCHEDS).some(x=>x!==sc && (x.dates||[]).includes(k))) return i; } return 99; }
+function runsOn(sc,k,o){ const days=sc.days||[]; if((sc.dates||[]).includes(k)) return true;
+  if(sc.from && sc.to) return k>=sc.from && k<=sc.to && (!days.length || days.includes(o.day));
+  return sc.type!=="special" && days.includes(o.day); }
+function nextDate(sc){ for(let i=0;i<14;i++){ const o=kst(now()+i*864e5); if(runsOn(sc,ymd(o),o)) return i; } return 99; }
 function evsFor(line){ return Object.entries(SCHEDS).filter(([,s])=>s&&s.lines&&s.lines[line]).map(([id,s])=>({id,s,i:nextDate(s)})).sort((a,b)=>a.i-b.i); }
 const stopsOf=()=>{ const sc=SCHEDS[R.ev]; return (sc&&sc.lines&&sc.lines[R.line]&&sc.lines[R.line].stops)||[]; };
 
@@ -247,7 +248,7 @@ async function afterLogin(){
 setInterval(()=>{ if(R.on) drawRun(); }, 30000);
 
 // ===== 새 버전 확인 (운행 중이 아닐 때만 새로고침) =====
-const APP_VER="20261229-192750";
+const APP_VER="20261229-193613";
 let UPD=false;
 async function checkUpdate(){ if(UPD || location.protocol==="file:") return;
   try{ const t=await (await fetch(location.pathname+"?_v="+Date.now(),{cache:"no-store"})).text(); const m=t.match(/const APP_VER="([^"]+)"/);
