@@ -331,16 +331,33 @@ onValue(ref(db,"config/lines"), s=>{ srvL=s.val(); gotL=true; mix(); }, ()=>{ go
 onValue(ref(db,"config/lineScheds"), s=>{ srvS=s.val(); gotS=true; mix(); }, ()=>{ gotS=true; mix(); });
 setInterval(draw, 20000);
 
-// ===== 새 버전 확인 =====
-const APP_VER="20261229-213944";
-const UPD={found:false};
+// ===== 새 버전 확인 · 알림 · 자동 업데이트 =====
+// GitHub에 새 파일이 올라오면 열려 있는 화면이 알아채고, 위에 안내를 띄운 뒤 5초 후 저절로 새 버전으로 바꿈
+// (입력 중이거나 운행 중처럼 하던 일이 있으면 기다렸다가 끝나면 바꿈 · '적용하기'로 바로 바꿀 수도 있음)
+const APP_VER="20261229-214334";
+const UPD={found:false, later:0, cd:null};
+function updBusy(){ try{ const a=document.activeElement; if(a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable)) return true; return !!(false); }catch(_){ return false; } }
+function updBar(msg, auto){ let d=document.getElementById("updBar");
+  if(!d){ d=document.createElement("div"); d.id="updBar"; d.setAttribute("role","status");
+    d.style.cssText="position:fixed;left:50%;top:10px;transform:translateX(-50%);z-index:99999;background:#1B2B5C;color:#fff;border-radius:999px;padding:8px 8px 8px 18px;font:700 14px/1.3 system-ui,sans-serif;box-shadow:0 6px 20px rgba(15,23,42,.3);display:flex;align-items:center;gap:8px;max-width:calc(100vw - 20px)";
+    d.innerHTML='<span data-t style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis"></span><button type="button" data-go style="border:0;background:#fff;color:#1B2B5C;font-weight:800;border-radius:999px;padding:6px 14px;font-size:13.5px;cursor:pointer;flex:none">적용하기</button><button type="button" data-no aria-label="나중에" style="border:0;background:transparent;color:#C7D2FE;font-weight:700;font-size:13px;padding:6px 8px;cursor:pointer;flex:none">나중에</button>';
+    d.querySelector("[data-go]").onclick=()=>location.reload();
+    d.querySelector("[data-no]").onclick=()=>{ clearInterval(UPD.cd); UPD.cd=null; UPD.later=Date.now()+10*60e3; d.remove(); };
+    document.body.appendChild(d); }
+  d.querySelector("[data-t]").textContent=msg; d.querySelector("[data-no]").style.display=auto?"":"none"; }
+function updApply(){ if(!UPD.found || Date.now()<UPD.later || document.visibilityState!=="visible") return;
+  if(updBusy()){ if(UPD.cd){ clearInterval(UPD.cd); UPD.cd=null; } updBar("새 버전이 나왔습니다 · 하던 일을 마치면 바뀝니다", false); return; }
+  if(UPD.cd) return; let n=5; updBar(`새 버전으로 바꿉니다 · ${n}초`, true);
+  UPD.cd=setInterval(()=>{ if(updBusy()){ clearInterval(UPD.cd); UPD.cd=null; updApply(); return; } n--; if(n<=0){ clearInterval(UPD.cd); location.reload(); return; } updBar(`새 버전으로 바꿉니다 · ${n}초`, true); },1000); }
 async function checkUpdate(){
-  if(UPD.found || location.protocol==="file:") return;
+  if(/[?&]demo/.test(location.search) || location.protocol==="file:") return;
+  if(UPD.found){ updApply(); return; }
   try{ const t=await (await fetch(location.pathname+"?_v="+Date.now(),{cache:"no-store"})).text();
-    const m=t.match(/const APP_VER="([^"]+)"/); if(m && m[1]!==APP_VER && m[1]!=="__"+"VER__"){ UPD.found=true; if(document.visibilityState==="visible") location.reload(); } }catch(_){}
+    const m=t.match(/const APP_VER="([^"]+)"/); if(m && m[1]!==APP_VER && m[1]!=="__"+"VER__"){ UPD.found=true; updApply(); } }catch(_){}
 }
-setTimeout(checkUpdate,4000); setInterval(checkUpdate,10*60*1000);
-document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible"){ if(UPD.found) location.reload(); else checkUpdate(); } });
+setTimeout(checkUpdate,4000); setInterval(checkUpdate,3*60*1000); setInterval(()=>{ if(UPD.found) updApply(); },15000);
+document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") checkUpdate(); });
+window.addEventListener("focus",()=>checkUpdate());
 </script>
 </body>
 </html>
