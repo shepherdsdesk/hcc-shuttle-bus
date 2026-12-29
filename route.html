@@ -30,8 +30,8 @@
   .muted{color:var(--sub);font-size:13.5px;line-height:1.6;margin:0}
 
   /* 운행표(예배) 고르기 */
-  .chips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
-  .chips button{border:1px solid var(--line);background:#fff;border-radius:12px;padding:8px 6px;min-height:46px;font-size:14px;font-weight:700;line-height:1.3;color:var(--sub);cursor:pointer;word-break:keep-all;text-align:center}
+  .chips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+  .chips button{border:1px solid var(--line);background:#fff;border-radius:12px;padding:7px 4px;min-height:44px;font-size:13.5px;font-weight:700;line-height:1.3;color:var(--sub);cursor:pointer;word-break:keep-all;text-align:center}
   .chips button.on{background:var(--navy);border-color:var(--navy);color:#fff}
   .chips button i{display:block;width:max-content;margin:3px auto 0;font-style:normal;font-size:11.5px;padding:1px 7px;border-radius:999px;background:var(--amber);color:#fff}
   .chips button i.d{background:#EEF2FB;color:var(--navy)}
@@ -332,7 +332,7 @@ onValue(ref(db,"config/lineScheds"), s=>{ srvS=s.val(); gotS=true; mix(); }, ()=
 setInterval(draw, 20000);
 
 // ===== 새 버전 확인 =====
-const APP_VER="20261229-213826";
+const APP_VER="20261229-213944";
 const UPD={found:false};
 async function checkUpdate(){
   if(UPD.found || location.protocol==="file:") return;
