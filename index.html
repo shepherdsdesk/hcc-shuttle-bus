@@ -191,10 +191,10 @@
   .modal .box p{margin:0 0 16px;font-weight:900;font-size:17px;color:var(--ink)}
   .modal .row2{display:flex;gap:8px}
   .modal .row2 button{flex:1}
-  .reqcard{display:flex;align-items:center;gap:12px;justify-content:space-between}
-  .reqcard b{display:block;font-size:16px;color:var(--ink)}
-  .reqcard small{display:block;font-size:13px;color:#5B6478;margin-top:3px;word-break:keep-all}
-  .reqcard .btn{flex:none;padding:12px 16px;white-space:nowrap}
+  .reqcard,.linecard{display:flex;align-items:center;gap:12px;justify-content:space-between}
+  .reqcard b,.linecard b{display:block;font-size:16px;color:var(--ink)}
+  .reqcard small,.linecard small{display:block;font-size:13px;color:#5B6478;margin-top:3px;word-break:keep-all}
+  .reqcard .btn,.linecard .btn{flex:none;padding:12px 16px;white-space:nowrap;text-decoration:none}
   .modal .reqbox{width:min(400px,92%);text-align:left;max-height:90vh;overflow:auto}
   .modal .reqbox p{text-align:center}
   .reqcats{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
@@ -402,6 +402,10 @@ body.dmoving .wbadge{display:none}
         <h2>홈 화면에 추가하기</h2>
         <p id="installMsg"></p>
         <button class="btn navy hide" id="installBtn" style="margin-top:10px;width:100%;padding:13px">홈 화면에 추가</button>
+      </div>
+      <div class="card linecard hide">
+        <div><b>노선버스(1~15호) 시간</b><small>대치·잠실·수지 등 지역 노선버스의 정류장과 시간</small></div>
+        <a class="btn navy" href="route.html">노선버스 보기</a>
       </div>
       <div class="card reqcard hide">
         <div><b>셔틀에 바라는 점이 있으세요?</b><small>불편한 점, 고마운 마음, 바라는 정류장을 알려 주세요</small></div>
@@ -1605,6 +1609,7 @@ async function startSaint(){
   onValue(ref(db,"live"), s=>{ if(DEMO) return; const v=s.val()||{}; S.live={yatap:v.yatap||{}, park:v.park||{}}; refreshSaint(); });
   ["yatap","park"].forEach(r=>onValue(ref(db,"waitc/"+r), s=>{ if(DEMO) return; S.waitc[r]=s.val()||{}; $("stops")._h=null; drawStopList(); }, ()=>{}));
   onValue(ref(db,"config"), s=>{ const c=s.val()||{}; applyBrand(c); CFG_BUSES=c.buses||null;
+    { const ln=document.querySelector(".linecard"); if(ln) ln.classList.toggle("hide",!c.lineScheds); }
     { const on=!!(c.reqCfg&&c.reqCfg.on); document.querySelector(".reqcard").classList.toggle("hide",!on); if(!on) $("reqModal").classList.remove("show"); }   // 관리자가 켠 때만 보임
     WAIT_CFG=c.waitCfg||{}; drawAutoBtn(); if(anyAutoRoute()){ autoStart(); setTimeout(askAutoConsent,2500); } else { autoStop(); autoRemove(); }
     if(waitCfgOf(S.route).mode==="off" && waitingNow()) clearWait();
@@ -2008,7 +2013,7 @@ function codeFromLink(){
 
 // ===== 새 버전 확인: GitHub에 새 파일을 올리면, 열려 있는 화면도 새 버전으로 바뀌게 함 =====
 // (홈 화면 앱은 껐다 켜도 예전 화면이 남아 있을 수 있어서, 이 파일을 캐시 없이 다시 받아 버전 글자를 비교)
-const APP_VER="20261129-085320";
+const APP_VER="20261229-172823";
 const UPD={found:false};
 function updMode(){ return document.body.classList.contains("drv")?"ask":"auto"; }   // auto: 조용히 새로고침 · ask: 위에 안내 띠
 function updBusy(){ try{ return document.body.classList.contains("drun") || !!document.querySelector(".modal.show") || (document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName)); }catch(_){ return false; } }
