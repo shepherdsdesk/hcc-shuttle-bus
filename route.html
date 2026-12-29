@@ -214,14 +214,21 @@ $("stops").addEventListener("click",e=>{ const li=e.target.closest("[data-si]");
   const s=D.stops[+li.dataset.si]; S.stop[S.line] = S.stop[S.line]===s.n ? undefined : s.n; store.set("hccLineStop",JSON.stringify(S.stop)); draw();
   if(S.stop[S.line]) scrollTo({top:0,behavior:"smooth"}); });
 
-onValue(ref(db,"config/lines"), s=>{ LINES=s.val()||{}; if(Array.isArray(LINES)) LINES=Object.fromEntries(LINES.map((v,i)=>[i,v]).filter(([,v])=>v)); gotL=true; draw(); }, ()=>{ gotL=true; draw(); });
-onValue(ref(db,"config/lineScheds"), s=>{ SCHEDS=s.val()||{};
-  for(const k in SCHEDS){ const L=SCHEDS[k]&&SCHEDS[k].lines; if(Array.isArray(L)) SCHEDS[k].lines=Object.fromEntries(L.map((v,i)=>[i,v]).filter(([,v])=>v)); }
-  gotS=true; draw(); }, ()=>{ gotS=true; draw(); });
+// 서버에 아직 노선 시간표가 없으면, 함께 올린 기본 시간표(lines-default.json)를 씀 — 관리자에서 저장하면 그때부터 서버 것을 씀
+let DEF=null, defDone=false, srvL=null, srvS=null;
+fetch("lines-default.json?v="+Math.floor(Date.now()/6e5),{cache:"no-cache"}).then(r=>r.ok?r.json():null).then(j=>{ DEF=j; }).catch(()=>{}).finally(()=>{ defDone=true; mix(); });
+function norm(o){ if(Array.isArray(o)) return Object.fromEntries(o.map((v,i)=>[i,v]).filter(([,v])=>v)); return o||{}; }
+function mix(){ const noSrv=!srvS || !Object.keys(srvS).length; if(noSrv && !defDone) return; const useDef = DEF && noSrv;
+  LINES = useDef ? norm(DEF.lines) : norm(srvL);
+  SCHEDS = useDef ? JSON.parse(JSON.stringify(DEF.lineScheds)) : JSON.parse(JSON.stringify(srvS||{}));
+  for(const k in SCHEDS) if(SCHEDS[k]) SCHEDS[k].lines=norm(SCHEDS[k].lines);
+  draw(); }
+onValue(ref(db,"config/lines"), s=>{ srvL=s.val(); gotL=true; mix(); }, ()=>{ gotL=true; mix(); });
+onValue(ref(db,"config/lineScheds"), s=>{ srvS=s.val(); gotS=true; mix(); }, ()=>{ gotS=true; mix(); });
 setInterval(draw, 30000);
 
 // ===== 새 버전 확인 =====
-const APP_VER="20261229-173417";
+const APP_VER="20261229-190611";
 const UPD={found:false};
 async function checkUpdate(){
   if(UPD.found || location.protocol==="file:") return;

@@ -1937,6 +1937,9 @@ function drawLines(){
   if(!$("lnScheds")) return;
   const SC=lnScheds(), ks=Object.keys(SC).sort((a,b)=>(SC[a].ord||0)-(SC[b].ord||0));
   $("lnSeed").classList.toggle("hide", ks.length>0);
+  // 처음 한 번: 최고 관리자가 열었고 서버에 노선 시간표가 없으면 2026 송구영신 시간표를 자동으로 넣음
+  if(!ks.length && LN.cfgSeen && !LN.autoSeeded && isSuper()){ LN.autoSeeded=true;
+    update(ref(db,"config"),{lines:LN_SEED.lines, lineScheds:LN_SEED.lineScheds}).then(()=>{ LN.cur="sy2026"; toast("노선버스 2026 송구영신 시간표를 서버에 넣었습니다"); }).catch(()=>{}); }
   $("lnCopy").classList.toggle("hide", !LN.cur);
   if(LN.cur && !SC[LN.cur] && LN.cur!=="__new" && LN.cur!==LN.keep) LN.cur=null;
   if(!LN.cur && ks.length) LN.cur=ks[0];
@@ -2023,7 +2026,7 @@ async function startAdmin(){
   onValue(ref(db,"waitc"),s=>{A.waitc=s.val()||{}; drawNow();},()=>{});
   onValue(ref(db,"board/"+kstDate(now())),s=>{A.boardToday=s.val()||{}; drawNow();});
   onValue(ref(db,"admins"),s=>{A.admins=s.val()||{}; drawAdmins();});
-  onValue(ref(db,"config"),s=>{A.config=s.val()||{}; fillConfig(); drawWaitCfg(); drawNow(); drawTvRt(); drawTvView(); drawPosterAdmin(); drawLook(); drawVideo(); drawFs(); drawCellOpts(); drawVa(); drawNames(); drawMapColors(); drawLines();});
+  onValue(ref(db,"config"),s=>{A.config=s.val()||{}; fillConfig(); drawWaitCfg(); drawNow(); drawTvRt(); drawTvView(); drawPosterAdmin(); drawLook(); drawVideo(); drawFs(); drawCellOpts(); drawVa(); drawNames(); drawMapColors(); LN.cfgSeen=true; drawLines();});
   setInterval(drawNow,10000);
   initStats(); initTimes();
 }
@@ -3069,7 +3072,7 @@ $("aTbl").addEventListener("change",async e=>{ const c=e.target.closest("[data-a
   try{ await set(ref(db,`admins/${c.dataset.k}/perm/${c.dataset.aperm}`),c.checked||null); toast("권한을 바꿨습니다"); }catch(_){ toast("바꾸지 못했습니다"); c.checked=!c.checked; } });
 // ===== 새 버전 확인: GitHub에 새 파일을 올리면, 열려 있는 화면도 새 버전으로 바뀌게 함 =====
 // (홈 화면 앱은 껐다 켜도 예전 화면이 남아 있을 수 있어서, 이 파일을 캐시 없이 다시 받아 버전 글자를 비교)
-const APP_VER="20261229-173417";
+const APP_VER="20261229-190611";
 const UPD={found:false};
 function updMode(){ return "ask"; }   // auto: 조용히 새로고침 · ask: 위에 안내 띠
 function updBusy(){ try{ return false; }catch(_){ return false; } }
