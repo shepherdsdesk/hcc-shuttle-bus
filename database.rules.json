@@ -195,6 +195,15 @@
         ".write": "auth != null && auth.uid === $uid",
         ".validate": "newData.isNumber() && newData.val() === now"
       }
+    },
+    "lineDrv": {
+      ".read": "(auth != null && auth.token.email != null && (auth.token.email_verified == true || auth.token.email.endsWith('@hccshuttle.app')) && root.child('admins').child(auth.token.email.replace('.', ',')).exists())",
+      ".write": "((auth != null && auth.token.email != null && (auth.token.email_verified == true || auth.token.email.endsWith('@hccshuttle.app')) && root.child('admins').child(auth.token.email.replace('.', ',')).exists()) && (root.child('admins').child(auth.token.email.replace('.', ',')).child('role').val() !== 'staff' || root.child('admins').child(auth.token.email.replace('.', ',')).child('perm').child('times').val() === true))",
+      "$sched": {
+        "$line": {
+          ".validate": "newData.isString() && newData.val().length <= 20"
+        }
+      }
     }
   }
 }
