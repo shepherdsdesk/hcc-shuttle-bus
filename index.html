@@ -2014,7 +2014,7 @@ function codeFromLink(){
 
 // ===== 새 버전 확인: GitHub에 새 파일을 올리면, 열려 있는 화면도 새 버전으로 바뀌게 함 =====
 // (홈 화면 앱은 껐다 켜도 예전 화면이 남아 있을 수 있어서, 이 파일을 캐시 없이 다시 받아 버전 글자를 비교)
-const APP_VER="20261229-205712";
+const APP_VER="20261229-205849";
 const UPD={found:false};
 function updMode(){ return document.body.classList.contains("drv")?"ask":"auto"; }   // auto: 조용히 새로고침 · ask: 위에 안내 띠
 function updBusy(){ try{ return document.body.classList.contains("drun") || !!document.querySelector(".modal.show") || (document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName)); }catch(_){ return false; } }
