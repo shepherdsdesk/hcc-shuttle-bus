@@ -2708,7 +2708,7 @@ function drawLnNow(){ if(!$("lnNowTbl")) return; const L=lnLines(), SC=lnScheds(
     if(f && v.st==="done"){ state='<span class="tag" style="background:#E2E8F0;color:#475569">운행 마침</span>'; where=""; }
     else if(f){ state='<span class="tag" style="background:#DCFCE7;color:#166534">운행 중</span>'; const si=typeof v.si==="number"?v.si:-1;
       where= si<0? `${esc((st[0]||{}).n||"")}(으)로 가는 중` : st[si+1]? `${esc(st[si].n)} 지남 → ${esc(st[si+1].n)}` : "교회로 오는 중";
-      const sm=si>=0&&v.sit?P.tm((st[si]||{}).t):null; if(sm!=null){ const o=new Date(v.sit+9*3600e3), d=((o.getUTCHours()*60+o.getUTCMinutes()-sm+1440+720)%1440)-720; dl= d>1?`${d}분 늦음`:d<-1?`${-d}분 빠름`:"정시"; }
+      const sm=si>=0&&v.sit?P.tm((st[si]||{}).t):null; if(sm!=null){ const o=new Date(v.sit+9*3600e3), d=((o.getUTCHours()*60+o.getUTCMinutes()-sm+1440+720)%1440)-720; dl= (d<-15||d>90)? "" : d>1?`${d}분 늦음`:d<-1?`${-d}분 빠름`:"정시"; }
       const ago=Math.round((t-v.ts)/1000); sig= ago<60?`${ago}초 전`:`${Math.round(ago/60)}분 전`; if(v.lat) sig+=` · <a href="https://map.kakao.com/link/map/${n}호,${v.lat},${v.lng}" target="_blank" rel="noopener">지도</a>`; }
     const other = fresh(v) && id && v.ev!==id ? ` <span class="muted">(다른 운행표: ${esc((SC[v.ev]||{}).name||v.ev)})</span>` : "";
     rows.push(`<tr><td><b>${esc(D.tag||n+"호")}</b> <span class="muted">${esc(D.nm||(L[n]||{}).name||"")}</span></td><td>${esc(D.drv||"")}</td><td>${state}${other}</td><td>${where}</td><td>${dl}</td><td>${sig}</td>
@@ -3280,7 +3280,7 @@ $("aTbl").addEventListener("change",async e=>{ const c=e.target.closest("[data-a
 // ===== 새 버전 확인 · 알림 · 자동 업데이트 =====
 // GitHub에 새 파일이 올라오면 열려 있는 화면이 알아채고, 위에 안내를 띄운 뒤 5초 후 저절로 새 버전으로 바꿈
 // (입력 중이거나 운행 중처럼 하던 일이 있으면 기다렸다가 끝나면 바꿈 · '적용하기'로 바로 바꿀 수도 있음)
-const APP_VER="20261229-215549";
+const APP_VER="20261229-215731";
 const UPD={found:false, later:0, cd:null};
 function updBusy(){ try{ const a=document.activeElement; if(a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable)) return true; return !!((typeof LN!=="undefined" && LN.dirty) || (typeof editPin!=="undefined" && editPin) || document.querySelector("#smsBox.show")); }catch(_){ return false; } }
 function updBar(msg, auto){ let d=document.getElementById("updBar");
