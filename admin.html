@@ -2093,7 +2093,7 @@ function startLines(){
     LN.dirty=true; toast(`모든 시간을 ${d>0?d+"분 늦게":(-d)+"분 앞당겨"} 옮겼습니다 · 저장을 눌러야 반영됩니다`); };
   $("lnSave").onclick=async()=>{ let c; try{ c=lnCollect(); }catch(err){ toast(err.message); return; }
     const k = LN.cur==="__new"? push(ref(db,"config/lineScheds")).key : LN.cur;
-    try{ const up={["lineScheds/"+k]:c.sched}; if(c.names) for(const [n,v] of Object.entries(c.names)) if(v.name) up["lines/"+n]=v; await update(ref(db,"config"),up); }catch(_){ toast("저장하지 못했습니다"); return; }
+    try{ const up={["lineScheds/"+k]:c.sched}; if(c.names) for(const [n,v] of Object.entries(c.names)) if(v.name) up["lines/"+n+"/name"]=v.name; await update(ref(db,"config"),up); }catch(_){ toast("저장하지 못했습니다"); return; }
     LN.keep=k; LN.cur=k; LN.dirty=false;
     // 적은 연락처를 '노선버스 기사님'(인증번호)에도 같이 넣음
     try{ const up={}; for(const [n,v] of Object.entries(c.sched.lines)){ const ph=c.phones[n]; if(!ph||!v.drv) continue;
@@ -2663,10 +2663,15 @@ function ldNew(r,nm,used){ let p; do{ p=randPin(); }while(A.pins[p] || (used&&us
 function drawLdrv(){
   if(!$("ldTbl")) return;
   const rows=ldModel(); let todo=0, done=0;
-  $("ldTbl").innerHTML = rows.length? `<table><tr><th>노선</th><th>운행표의 기사님</th><th>등록된 기사님 · 인증번호 · 연락처 <span class="muted" style="font-weight:500">(관리자만 봄)</span></th></tr>`+rows.map(r=>{
+  $("ldTbl").innerHTML = rows.length? `<table><tr><th>노선</th><th>차량 <span class="muted" style="font-weight:500">(성도님 화면에도 보임)</span></th><th>운행표의 기사님</th><th>등록된 기사님 · 인증번호 · 연락처 <span class="muted" style="font-weight:500">(관리자만 봄)</span></th></tr>`+rows.map(r=>{
     const pins=ldPins(r.n), names=Object.keys(r.drv);
     const miss=names.filter(nm=>!pins.some(p=>ldBare(p.name)===nm)); todo+=miss.length; done+=pins.length;
+    const V=(lnLines()[r.n])||{};
     return `<tr><td><b>${esc(r.tag)}</b><div class="muted">${esc(r.nm)}</div></td>
+      <td><div style="display:flex;flex-direction:column;gap:4px;min-width:150px">
+        <select data-lvk="${r.n}" aria-label="${esc(r.tag)} 차종" style="margin:0;padding:6px 8px;font-size:13px"><option value="">몇 인승?</option>${[["45","45인승"],["25","25인승"],["11","11인승"]].map(([k,t])=>`<option value="${k}" ${V.kind===k?"selected":""}>${t}</option>`).join("")}</select>
+        <input data-lvp="${r.n}" value="${esc(V.plate||"")}" placeholder="차량 번호 예: 경기70바1234" aria-label="${esc(r.tag)} 차량 번호" style="margin:0;padding:6px 8px;font-size:13px">
+        <input data-lvm="${r.n}" value="${esc(V.vmemo||"")}" placeholder="메모 예: 흰색 · 교회 이름 표시" aria-label="${esc(r.tag)} 차량 메모" style="margin:0;padding:6px 8px;font-size:13px"></div></td>
       <td>${names.length? names.map(nm=>`<div style="margin:2px 0">${esc(nm)} <span class="muted" style="font-size:12px">${esc([...new Set(r.drv[nm].scheds)].join(", "))}</span>${miss.includes(nm)?` <button class="btn small" data-ldadd="${r.n}" data-ldnm="${esc(nm)}">등록</button>`:""}</div>`).join("") : '<span class="muted">운행표에 기사님 이름이 없습니다</span>'}</td>
       <td>${pins.length? pins.map(p=>`<div class="row" style="gap:6px;flex-wrap:wrap;align-items:center;margin:2px 0"><b>${esc(p.name||"")}</b> <code>${p.pin}</code> <input data-ldph="${p.pin}" value="${esc(p.phone||"")}" placeholder="연락처 010-0000-0000" inputmode="tel" aria-label="${esc(p.name||"")} 기사님 연락처" style="width:150px;margin:0;padding:6px 8px;font-size:13px"> <span class="muted">휴대폰 ${devicesOf(p.pin)}대</span>
         <button class="btn small" data-sms="${p.pin}">문자로 보내기</button><button class="btn ghost small" data-ldcopy="${p.pin}">주소 복사</button></div>`).join("") : '<span class="muted">아직 없음</span>'}</td></tr>`; }).join("")+`</table>`
@@ -2681,7 +2686,11 @@ $("ldAll").onclick=async()=>{ const up={}, used=new Set(); let k=0;
   if(!k){ toast("모두 등록되어 있습니다"); return; }
   if(!confirm(`노선버스 기사님 ${k}분의 인증번호를 만들까요?`)) return;
   try{ await update(ref(db),up); toast(`${k}분을 등록했습니다 · ‘문자로 보내기’로 인증번호를 알려 드리세요`); }catch(_){ toast("등록하지 못했습니다 · 기사님 관리 권한을 확인해 주세요"); } };
-$("ldTbl").addEventListener("change",async e=>{ const i=e.target.closest("[data-ldph]"); if(!i) return; const v=i.value.trim();
+$("ldTbl").addEventListener("change",async e=>{
+  const vk=e.target.closest("[data-lvk],[data-lvp],[data-lvm]");
+  if(vk){ const n=vk.dataset.lvk||vk.dataset.lvp||vk.dataset.lvm, key=vk.dataset.lvk?"kind":vk.dataset.lvp?"plate":"vmemo", v=vk.value.trim().slice(0,40);
+    try{ await update(ref(db,"config/lines/"+n),{[key]:v||null}); toast(`${n}호 차량 정보를 저장했습니다`); }catch(_){ toast("저장하지 못했습니다 · 노선버스 시간표 권한을 확인해 주세요"); } return; }
+  const i=e.target.closest("[data-ldph]"); if(!i) return; const v=i.value.trim();
   if(v && !/^[0-9-+ ]{9,20}$/.test(v)){ toast("전화번호는 010-0000-0000처럼 적어 주세요"); return; }
   try{ await update(ref(db,"pins/"+i.dataset.ldph),{phone:v}); toast(v?"연락처를 저장했습니다 · 관리자만 봅니다":"연락처를 지웠습니다"); }catch(_){ toast("저장하지 못했습니다"); } });
 $("ldTbl").addEventListener("click",async e=>{ const b=e.target.closest("button"); if(!b) return;
@@ -2711,7 +2720,7 @@ function drawLnNow(){ if(!$("lnNowTbl")) return; const L=lnLines(), SC=lnScheds(
       const sm=si>=0&&v.sit?P.tm((st[si]||{}).t):null; if(sm!=null){ const o=new Date(v.sit+9*3600e3), d=((o.getUTCHours()*60+o.getUTCMinutes()-sm+1440+720)%1440)-720; dl= (d<-15||d>90)? "" : d>1?`${d}분 늦음`:d<-1?`${-d}분 빠름`:"정시"; }
       const ago=Math.round((t-v.ts)/1000); sig= ago<60?`${ago}초 전`:`${Math.round(ago/60)}분 전`; if(v.lat) sig+=` · <a href="https://map.kakao.com/link/map/${n}호,${v.lat},${v.lng}" target="_blank" rel="noopener">지도</a>`; }
     const other = fresh(v) && id && v.ev!==id ? ` <span class="muted">(다른 운행표: ${esc((SC[v.ev]||{}).name||v.ev)})</span>` : "";
-    rows.push(`<tr><td><b>${esc(D.tag||n+"호")}</b> <span class="muted">${esc(D.nm||(L[n]||{}).name||"")}</span></td><td>${esc(D.drv||"")}</td><td>${state}${other}</td><td>${where}</td><td>${dl}</td><td>${sig}</td>
+    rows.push(`<tr><td><b>${esc(D.tag||n+"호")}</b> <span class="muted">${esc(D.nm||(L[n]||{}).name||"")}</span>${(L[n]||{}).plate?`<div class="muted" style="font-size:12px">${esc(L[n].plate)}</div>`:""}</td><td>${esc(D.drv||"")}</td><td>${state}${other}</td><td>${where}</td><td>${dl}</td><td>${sig}</td>
       <td>${fresh(v)?`<button class="btn ghost small" data-lnclr="${esc(n)}">기록 지우기</button>`:""}</td></tr>`); seen.add(String(n)); };
   if(P.cur) Object.keys(lnObj(P.cur.sc.lines)).map(Number).sort((a,b)=>a-b).forEach(n=>row(n,P.cur.sc,P.cur.id));
   for(const [n,v] of live) if(!seen.has(n)) row(n,SC[v.ev],v.ev);
@@ -3280,7 +3289,7 @@ $("aTbl").addEventListener("change",async e=>{ const c=e.target.closest("[data-a
 // ===== 새 버전 확인 · 알림 · 자동 업데이트 =====
 // GitHub에 새 파일이 올라오면 열려 있는 화면이 알아채고, 위에 안내를 띄운 뒤 5초 후 저절로 새 버전으로 바꿈
 // (입력 중이거나 운행 중처럼 하던 일이 있으면 기다렸다가 끝나면 바꿈 · '적용하기'로 바로 바꿀 수도 있음)
-const APP_VER="20261229-215731";
+const APP_VER="20261229-220751";
 const UPD={found:false, later:0, cd:null};
 function updBusy(){ try{ const a=document.activeElement; if(a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable)) return true; return !!((typeof LN!=="undefined" && LN.dirty) || (typeof editPin!=="undefined" && editPin) || document.querySelector("#smsBox.show")); }catch(_){ return false; } }
 function updBar(msg, auto){ let d=document.getElementById("updBar");

@@ -97,6 +97,7 @@
   .drv b{font-size:16px}
   .drv small{display:block;color:var(--sub);font-size:13px;margin-top:2px}
   .btn{border:0;border-radius:12px;padding:11px 16px;font-weight:800;cursor:pointer;background:var(--navy);color:#fff;font-size:14.5px;text-decoration:none;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+  .veh{margin:-2px 0 8px;font-size:14px;font-weight:700;color:var(--navy);background:#EEF2FB;border-radius:10px;padding:7px 11px;display:inline-block}
   .ret{background:#EEF2FB;border-radius:14px;padding:13px 15px;font-size:15px;line-height:1.6;font-weight:600;color:var(--navy);white-space:pre-line}
   .empty{text-align:center;padding:26px 10px}
   .empty b{display:block;font-size:17px;margin-bottom:6px}
@@ -127,6 +128,7 @@
   <div id="vLine" class="hide" style="display:flex;flex-direction:column;gap:12px">
     <div class="hero">
       <div class="top"><span class="no" id="hNo"></span><span class="nm" id="hNm"></span><button class="chg" id="chg" type="button">노선 바꾸기</button></div>
+      <div class="veh hide" id="hVeh"></div>
       <div class="ev" id="hEv"></div>
       <div id="hMy" class="my hide"><div class="l"><div class="st" id="hSt"></div><div class="t" id="hT"></div></div><div class="left" id="hLeft"></div></div>
       <div id="hLive" class="live hide"><i></i><span id="hLiveT"></span></div>
@@ -215,6 +217,7 @@ function dayLabel(nd){ if(!nd) return ""; if(nd.i===0) return "오늘"; if(nd.i=
 let LIVE={}, GEOS={};
 // 운행표마다 노선 이름·번호를 따로 둘 수 있음 (특새처럼 평소와 노선이 다를 때: sc.own, lines[n].nm·tag)
 const LD=(n,sc)=>(((sc||SCHEDS[S.ev]||{}).lines)||{})[n];
+const vehTxt=n=>{ const V=LINES[n]||{}, k={"45":"45인승","25":"25인승","11":"11인승"}[V.kind]||""; return [V.plate,k,V.vmemo].filter(Boolean).join(" · "); };
 const tagOf=(n,sc)=>{ const D=LD(n,sc); return (D&&D.tag)||n+"호"; };
 const nmOf=(n,sc)=>{ const D=LD(n,sc); return (D&&D.nm)||(LINES[n]||{}).name||""; };
 const toMin=t=>{ const m=/^(\d{1,2}):(\d{2})$/.exec(t||""); return m? +m[1]*60+ +m[2] : null; };
@@ -284,7 +287,8 @@ function draw(){
   }
   $("vPick").classList.add("hide"); $("vLine").classList.remove("hide");
   const D=(sc.lines||{})[S.line];
-  $("hNo").textContent=tagOf(S.line,sc); $("hNm").textContent=nmOf(S.line,sc); $("hEv").textContent=evTxt;
+  $("hNo").textContent=tagOf(S.line,sc); $("hNm").textContent=nmOf(S.line,sc);
+  { const vt=sc.own?"":vehTxt(S.line); $("hVeh").textContent=vt?"차량 · "+vt:""; $("hVeh").classList.toggle("hide",!vt); } $("hEv").textContent=evTxt;
   if(!D){
     $("hMy").classList.add("hide"); $("hPick").classList.remove("hide");
     $("hPick").innerHTML=`이번 <b>${esc(sc.name||"")}</b>에는 ${esc(tagOf(S.line,sc))} 버스가 운행하지 않습니다. ${own?"이번에는 노선이 평소와 다릅니다. 위의 ‘노선 바꾸기’를 눌러 노선을 골라 주세요.":"위에서 다른 예배를 골라 보세요."}`;
@@ -356,7 +360,7 @@ setInterval(draw, 20000);
 // ===== 새 버전 확인 · 알림 · 자동 업데이트 =====
 // GitHub에 새 파일이 올라오면 열려 있는 화면이 알아채고, 위에 안내를 띄운 뒤 5초 후 저절로 새 버전으로 바꿈
 // (입력 중이거나 운행 중처럼 하던 일이 있으면 기다렸다가 끝나면 바꿈 · '적용하기'로 바로 바꿀 수도 있음)
-const APP_VER="20261229-215731";
+const APP_VER="20261229-220751";
 const UPD={found:false, later:0, cd:null};
 function updBusy(){ try{ const a=document.activeElement; if(a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable)) return true; return !!(false); }catch(_){ return false; } }
 function updBar(msg, auto){ let d=document.getElementById("updBar");

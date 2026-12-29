@@ -81,6 +81,7 @@
   <div class="card hide" id="vReady">
     <div class="big" id="hello"></div>
     <div class="line" style="margin-top:8px"><span class="no" id="rNo"></span><span class="nm" id="rNm"></span></div>
+    <div id="rVeh" style="margin-top:6px;font-size:14px;color:#CBD5E1;font-weight:700"></div>
     <div class="evs" id="evs"></div>
     <p class="muted" id="rInfo" style="margin-top:10px"></p>
     <button class="btn go" id="goBtn" type="button" style="margin-top:14px">출발</button>
@@ -203,6 +204,7 @@ function drawReady(){
   if(!R.ev || !evs.find(e=>e.id===R.ev)) R.ev=evs[0]&&evs[0].id;
   $("hello").textContent=(R.name?R.name+" 기사님, ":"")+"안녕하세요";
   $("rNo").textContent=dTag(); $("rNm").textContent=dNm();
+  { const V=LINES[R.line]||{}, k={"45":"45인승","25":"25인승","11":"11인승"}[V.kind]||""; const vt=[V.plate,k].filter(Boolean).join(" · "); $("rVeh").textContent=vt?"배정 차량 · "+vt:""; }
   $("evs").innerHTML=evs.map(e=>`<button type="button" data-ev="${esc(e.id)}" class="${e.id===R.ev?"on":""}">${esc(e.s.name||"운행표")}${e.i===0?" · 오늘":""}</button>`).join("");
   const st=stopsOf();
   $("rInfo").textContent= st.length? `첫 정류장 ${st[0].n} ${st[0].t||""} 출발 · 정류장 ${st.length}곳` : "이 노선에 등록된 운행표가 없습니다. 담당자에게 문의해 주세요.";
@@ -283,7 +285,7 @@ setInterval(()=>{ if(R.on) drawRun(); }, 30000);
 // ===== 새 버전 확인 · 알림 · 자동 업데이트 =====
 // GitHub에 새 파일이 올라오면 열려 있는 화면이 알아채고, 위에 안내를 띄운 뒤 5초 후 저절로 새 버전으로 바꿈
 // (입력 중이거나 운행 중처럼 하던 일이 있으면 기다렸다가 끝나면 바꿈 · '적용하기'로 바로 바꿀 수도 있음)
-const APP_VER="20261229-215731";
+const APP_VER="20261229-220751";
 const UPD={found:false, later:0, cd:null};
 function updBusy(){ try{ const a=document.activeElement; if(a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable)) return true; return !!(R.on); }catch(_){ return false; } }
 function updBar(msg, auto){ let d=document.getElementById("updBar");

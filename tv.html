@@ -2302,7 +2302,7 @@ try{
 // ===== 새 버전 확인 · 알림 · 자동 업데이트 =====
 // GitHub에 새 파일이 올라오면 열려 있는 화면이 알아채고, 위에 안내를 띄운 뒤 5초 후 저절로 새 버전으로 바꿈
 // (입력 중이거나 운행 중처럼 하던 일이 있으면 기다렸다가 끝나면 바꿈 · '적용하기'로 바로 바꿀 수도 있음)
-const APP_VER="20261229-215731";
+const APP_VER="20261229-220751";
 const UPD={found:false, later:0, cd:null};
 function updBusy(){ try{ const a=document.activeElement; if(a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable)) return true; return !!(false); }catch(_){ return false; } }
 function updBar(msg, auto){ let d=document.getElementById("updBar");
@@ -2380,7 +2380,7 @@ var LNV=(()=>{ let LINES={}, SCHEDS={}, LIVE={}, DEF=null, srvL=null, srvS=null,
         stt="운행 중 · "+(dl>1?dl+"분 늦게":dl<-1?(-dl)+"분 일찍":"시간표대로");
         wh= si<0? `${esc(st[0].n)}(으)로 가는 중` : st[si+1]? `${esc(st[si].n)} 지남 → ${esc(st[si+1].n)}` : "교회로 오는 중"; }
       else { const t0=toMin(st[0].t), r=t0!=null?dMin(t0,o.min):null; stt= st[0].t? `첫 정류장 ${esc(st[0].t)} 출발` : "시간 미정"; wh= esc(st[0].n)+(r!=null&&r>0&&r<=90?` · ${r}분 뒤`:""); }
-      return `<div class="lncard ${cls}"><div class="t"><b>${esc(tag)}</b><span>${esc(nm)}</span></div><div class="st">${stt}</div><div class="wh">${wh}</div><div class="bar"><i style="width:${Math.round(f*100)}%"></i></div></div>`; }).join("");
+      return `<div class="lncard ${cls}"><div class="t"><b>${esc(tag)}</b><span>${esc(nm)}</span>${!sc.own&&(LINES[n]||{}).plate?`<em style="margin-left:auto;font-style:normal;font-size:1.8vmin;color:var(--sub);white-space:nowrap">${esc(LINES[n].plate)}</em>`:""}</div><div class="st">${stt}</div><div class="wh">${wh}</div><div class="bar"><i style="width:${Math.round(f*100)}%"></i></div></div>`; }).join("");
     const runN=nos.filter(n=>{ const v=LIVE[n]; return v&&v.ev===P.id&&v.st==="run"&&Date.now()-v.ts<3*3600e3; }).length;
     box.innerHTML=`<div class="lnhd"><b>노선버스</b><span>${esc(sc.name||"")}</span><em>${runN?`지금 ${runN}대 운행 중`:"휴대폰으로 내 정류장 도착 시간을 확인하세요"}</em></div><div class="lngrid">${cards}</div>`; }
   fetch("lines-default.json?v="+Math.floor(Date.now()/6e5),{cache:"no-cache"}).then(r=>r.ok?r.json():null).then(j=>{ DEF=j; mix(); }).catch(()=>{});
