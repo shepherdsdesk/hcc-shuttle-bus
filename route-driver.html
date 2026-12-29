@@ -153,6 +153,9 @@ function runsOn(sc,k,o){ const days=sc.days||[]; if((sc.dates||[]).includes(k)) 
   return sc.type!=="special" && days.includes(o.day); }
 function nextDate(sc){ for(let i=0;i<14;i++){ const o=kst(now()+i*864e5); if(runsOn(sc,ymd(o),o)) return i; } return 99; }
 function evsFor(line){ return Object.entries(SCHEDS).filter(([,s])=>s&&s.lines&&s.lines[line]).map(([id,s])=>({id,s,i:nextDate(s)})).sort((a,b)=>a.i-b.i); }
+const dLD=()=>{ const sc=SCHEDS[R.ev]; return sc&&sc.lines&&sc.lines[R.line]; };
+const dTag=()=>{ const D=dLD(); return (D&&D.tag)||R.line+"호"; };
+const dNm=()=>{ const D=dLD(); return (D&&D.nm)||(LINES[R.line]||{}).name||""; };
 const stopsOf=()=>{ const sc=SCHEDS[R.ev]; return (sc&&sc.lines&&sc.lines[R.line]&&sc.lines[R.line].stops)||[]; };
 
 // ---------- 인증번호 ----------
@@ -178,7 +181,7 @@ function drawReady(){
   const evs=evsFor(R.line);
   if(!R.ev || !evs.find(e=>e.id===R.ev)) R.ev=evs[0]&&evs[0].id;
   $("hello").textContent=(R.name?R.name+" 기사님, ":"")+"안녕하세요";
-  $("rNo").textContent=R.line+"호"; $("rNm").textContent=(LINES[R.line]||{}).name||"";
+  $("rNo").textContent=dTag(); $("rNm").textContent=dNm();
   $("evs").innerHTML=evs.map(e=>`<button type="button" data-ev="${esc(e.id)}" class="${e.id===R.ev?"on":""}">${esc(e.s.name||"운행표")}${e.i===0?" · 오늘":""}</button>`).join("");
   const st=stopsOf();
   $("rInfo").textContent= st.length? `첫 정류장 ${st[0].n} ${st[0].t||""} 출발 · 정류장 ${st.length}곳` : "이 노선에 등록된 운행표가 없습니다. 담당자에게 문의해 주세요.";
@@ -194,7 +197,7 @@ $("goBtn").onclick=async()=>{
   try{ await set(ref(db,"lineLive/"+R.line),{ev:R.ev, st:"run", dep:serverTimestamp(), ts:serverTimestamp(), si:-1, uid}); }
   catch(_){ toast("출발을 알리지 못했습니다 · 담당자에게 문의해 주세요"); return; }
   R.on=true; R.si=-1; R.sit=null; store.set("rdRun",JSON.stringify({line:R.line,ev:R.ev}));
-  say(`${R.line}호 출발합니다. 안전 운행하세요.`); keepAwake(); startGps(); show("vRun"); drawRun();
+  say(`${dTag()} 출발합니다. 안전 운행하세요.`); keepAwake(); startGps(); show("vRun"); drawRun();
 };
 $("endBtn").onclick=async()=>{ if(!confirm("운행을 마칠까요?")) return;
   try{ await update(ref(db,"lineLive/"+R.line),{st:"done", ts:serverTimestamp()}); }catch(_){}
@@ -216,7 +219,7 @@ function delayMin(){ const st=stopsOf(); if(R.si>=0 && R.sit){ const s=toMin(st[
   return null; }
 function drawRun(){
   const st=stopsOf(), i=R.si+1, d=delayMin();
-  $("xNo").textContent=R.line+"호"; $("xNm").textContent=(LINES[R.line]||{}).name||"";
+  $("xNo").textContent=dTag(); $("xNm").textContent=dNm();
   if(i<st.length){ $("xLbl").textContent= R.si<0? "첫 정류장" : "다음 정류장"; $("xNext").textContent=st[i].n;
     $("xTm").innerHTML=(st[i].t?`예정 ${esc(st[i].t)}`:"시간 미정") + (d==null?"" : d>1?`<span class="delay late">${d}분 늦음</span>` : d<-1?`<span class="delay early">${-d}분 빠름</span>`:`<span class="delay">정시</span>`);
     $("arrBtn").textContent=`정류장 도착 · ${st[i].n}`; $("arrBtn").disabled=false; }
@@ -251,7 +254,7 @@ async function afterLogin(){
 setInterval(()=>{ if(R.on) drawRun(); }, 30000);
 
 // ===== 새 버전 확인 (운행 중이 아닐 때만 새로고침) =====
-const APP_VER="20261229-200604";
+const APP_VER="20261229-205130";
 let UPD=false;
 async function checkUpdate(){ if(UPD || location.protocol==="file:") return;
   try{ const t=await (await fetch(location.pathname+"?_v="+Date.now(),{cache:"no-store"})).text(); const m=t.match(/const APP_VER="([^"]+)"/);

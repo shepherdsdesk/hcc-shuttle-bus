@@ -193,6 +193,10 @@ function dayLabel(nd){ if(!nd) return ""; if(nd.i===0) return "오늘"; if(nd.i=
 
 // ---------- 운행 상태 (기사님 앱 → lineLive/{호차}) ----------
 let LIVE={}, GEOS={};
+// 운행표마다 노선 이름·번호를 따로 둘 수 있음 (특새처럼 평소와 노선이 다를 때: sc.own, lines[n].nm·tag)
+const LD=(n,sc)=>(((sc||SCHEDS[S.ev]||{}).lines)||{})[n];
+const tagOf=(n,sc)=>{ const D=LD(n,sc); return (D&&D.tag)||n+"호"; };
+const nmOf=(n,sc)=>{ const D=LD(n,sc); return (D&&D.nm)||(LINES[n]||{}).name||""; };
 const toMin=t=>{ const m=/^(\d{1,2}):(\d{2})$/.exec(t||""); return m? +m[1]*60+ +m[2] : null; };
 const hm=x=>{ x=((Math.round(x)%1440)+1440)%1440; return String(Math.floor(x/60)).padStart(2,"0")+":"+String(x%60).padStart(2,"0"); };
 const minOf=ms=>kst(ms).min;
@@ -217,7 +221,7 @@ function liveState(stops, nd){
   const dtx = out.delay>1? `${out.delay}분 늦게` : out.delay<-1? `${-out.delay}분 일찍` : "시간표대로";
   const where = out.si<0? `첫 정류장 <b>${esc(stops[0]?stops[0].n:"")}</b>으로 가는 중` : b? `<b>${esc(a.n)}</b> 지나서 <b>${esc(b.n)}</b>으로 가는 중` : "모든 정류장을 지나 교회로 가는 중";
   const stale = v.lat && Date.now()-v.ts>180e3 ? " · 위치 신호가 잠시 끊겼어요" : "";
-  out.text = `${esc(S.line)}호 운행 중 · ${dtx} 오고 있어요<br>${where}${stale}`;
+  out.text = `${esc(tagOf(S.line))} 운행 중 · ${dtx} 오고 있어요<br>${where}${stale}`;
   return out;
 }
 // 노선도 위에 버스 놓기: 지난 정류장과 다음 정류장 사이, 온 만큼
@@ -238,8 +242,8 @@ function notify(title,body){ beep(); try{ navigator.vibrate&&navigator.vibrate([
   try{ if("Notification" in window && Notification.permission==="granted" && document.visibilityState!=="visible") new Notification(title,{body, icon:"icon-192.png", tag:"hccline"}); }catch(_){} }
 function alertCheck(L, r, stopName){ if(!ALERT.on[S.line]) return; const v=LIVE[S.line]; if(!v||!L.run) return;
   const k=S.line+"/"+(v.dep||0);
-  if(!ALERT.said[k+"d"]){ ALERT.said[k+"d"]=1; if(Date.now()-(v.dep||0)<20*60e3) notify(`${S.line}호 출발`, `${S.line}호 버스가 출발했습니다. ${stopName}까지 약 ${Math.max(1,r)}분 남았습니다.`); }
-  if(r<=3 && r>-2 && !ALERT.said[k+"n"]){ ALERT.said[k+"n"]=1; notify(`${S.line}호 곧 도착`, `${S.line}호 버스가 곧 도착합니다. ${stopName}에서 기다려 주세요.`); } }
+  if(!ALERT.said[k+"d"]){ ALERT.said[k+"d"]=1; if(Date.now()-(v.dep||0)<20*60e3) notify(`${tagOf(S.line)} 출발`, `${tagOf(S.line)} 버스가 출발했습니다. ${stopName}까지 약 ${Math.max(1,r)}분 남았습니다.`); }
+  if(r<=3 && r>-2 && !ALERT.said[k+"n"]){ ALERT.said[k+"n"]=1; notify(`${tagOf(S.line)} 곧 도착`, `${tagOf(S.line)} 버스가 곧 도착합니다. ${stopName}에서 기다려 주세요.`); } }
 function draw(){
   if(!gotL || !gotS) return;
   $("loading").classList.add("hide");
@@ -250,19 +254,20 @@ function draw(){
   $("evs").innerHTML=evs.map(e=>`<button type="button" data-ev="${esc(e.id)}" class="${e.id===S.ev?"on":""}">${esc(e.s.name||"운행표")}${e.nd&&e.nd.i===0?"<i>오늘</i>":e.sp&&e.nd?`<i class="d">${e.nd.o.m}/${e.nd.o.d}</i>`:""}</button>`).join("");
   const cur=evs.find(e=>e.id===S.ev), sc=cur.s, nd=cur.nd;
   const evTxt = `${sc.name||""}${sc.sub?" · "+sc.sub:(nd?" · "+dayLabel(nd):"")}`;
-  const nos=Object.keys(LINES).map(Number).filter(n=>n>0).sort((a,b)=>a-b);
-  if(!S.line || !LINES[S.line]){
+  const own=sc.own && sc.lines && Object.keys(sc.lines).length;
+  const nos=(own? Object.keys(sc.lines) : Object.keys(LINES)).map(Number).filter(n=>n>0).sort((a,b)=>a-b);
+  if(!S.line || !(LINES[S.line] || LD(S.line,sc))){
     $("vLine").classList.add("hide"); $("vPick").classList.remove("hide");
     $("pickEv").textContent=sc.name||"";
-    $("grid").innerHTML=nos.map(n=>{ const on=!!(sc.lines&&sc.lines[n]); return `<button type="button" data-line="${n}" class="${on?"":"off"}"><b>${n}호</b><span>${esc(LINES[n].name||"")}</span></button>`; }).join("");
+    $("grid").innerHTML=nos.map(n=>{ const on=!!(sc.lines&&sc.lines[n]); return `<button type="button" data-line="${n}" class="${on?"":"off"}"><b>${esc(tagOf(n,sc))}</b><span>${esc(nmOf(n,sc))}</span></button>`; }).join("");
     return;
   }
   $("vPick").classList.add("hide"); $("vLine").classList.remove("hide");
-  const L=LINES[S.line], D=(sc.lines||{})[S.line];
-  $("hNo").textContent=S.line+"호"; $("hNm").textContent=L.name||""; $("hEv").textContent=evTxt;
+  const D=(sc.lines||{})[S.line];
+  $("hNo").textContent=tagOf(S.line,sc); $("hNm").textContent=nmOf(S.line,sc); $("hEv").textContent=evTxt;
   if(!D){
     $("hMy").classList.add("hide"); $("hPick").classList.remove("hide");
-    $("hPick").innerHTML=`이번 <b>${esc(sc.name||"")}</b>에는 ${esc(S.line)}호가 운행하지 않습니다. 위에서 다른 예배를 골라 보세요.`;
+    $("hPick").innerHTML=`이번 <b>${esc(sc.name||"")}</b>에는 ${esc(tagOf(S.line,sc))} 버스가 운행하지 않습니다. ${own?"이번에는 노선이 평소와 다릅니다. 위의 ‘노선 바꾸기’를 눌러 노선을 골라 주세요.":"위에서 다른 예배를 골라 보세요."}`;
     $("stops").innerHTML=`<li style="cursor:default"><span class="n" style="color:var(--sub)">운행 없음</span></li>`;
     $("drvCard").classList.add("hide"); $("retCard").classList.add("hide"); return;
   }
@@ -328,7 +333,7 @@ onValue(ref(db,"config/lineScheds"), s=>{ srvS=s.val(); gotS=true; mix(); }, ()=
 setInterval(draw, 20000);
 
 // ===== 새 버전 확인 =====
-const APP_VER="20261229-200604";
+const APP_VER="20261229-205130";
 const UPD={found:false};
 async function checkUpdate(){
   if(UPD.found || location.protocol==="file:") return;
