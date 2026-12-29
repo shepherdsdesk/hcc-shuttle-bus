@@ -50,7 +50,8 @@
   .hero .top{display:flex;align-items:center;gap:10px}
   .hero .no{background:#fff;color:var(--navy);font-weight:900;font-size:15px;border-radius:9px;padding:4px 10px;white-space:nowrap}
   .hero .nm{font-size:19px;font-weight:900;flex:1;min-width:0}
-  .hero .chg{border:1px solid rgba(255,255,255,.35);background:transparent;color:#fff;border-radius:999px;padding:6px 11px;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap}
+  .hero .chg{margin-left:auto;display:inline-flex;align-items:center;gap:5px;border:0;background:var(--amber);color:#1B1B1B;border-radius:999px;padding:8px 13px;min-height:36px;font-size:13.5px;font-weight:800;cursor:pointer;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.18)}
+  .hero .chg svg{width:15px;height:15px}
   .hero .ev{font-size:13.5px;color:var(--navy-2);margin-top:10px}
   .hero .my{margin-top:6px;display:flex;align-items:flex-end;gap:12px}
   .hero .my .l{flex:1;min-width:0}
@@ -127,7 +128,7 @@
   <!-- 내 노선 -->
   <div id="vLine" class="hide" style="display:flex;flex-direction:column;gap:12px">
     <div class="hero">
-      <div class="top"><span class="no" id="hNo"></span><span class="nm" id="hNm"></span><button class="chg" id="chg" type="button">노선 바꾸기</button></div>
+      <div class="top"><span class="no" id="hNo"></span><span class="nm" id="hNm"></span><button class="chg" id="chg" type="button"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4 3 8l4 4"/><path d="M3 8h13a4 4 0 0 1 4 4"/><path d="m17 20 4-4-4-4"/><path d="M21 16H8a4 4 0 0 1-4-4"/></svg>노선 바꾸기</button></div>
       <div class="veh hide" id="hVeh"></div>
       <div class="ev" id="hEv"></div>
       <div id="hMy" class="my hide"><div class="l"><div class="st" id="hSt"></div><div class="t" id="hT"></div></div><div class="left" id="hLeft"></div></div>
@@ -360,7 +361,7 @@ setInterval(draw, 20000);
 // ===== 새 버전 확인 · 알림 · 자동 업데이트 =====
 // GitHub에 새 파일이 올라오면 열려 있는 화면이 알아채고, 위에 안내를 띄운 뒤 5초 후 저절로 새 버전으로 바꿈
 // (입력 중이거나 운행 중처럼 하던 일이 있으면 기다렸다가 끝나면 바꿈 · '적용하기'로 바로 바꿀 수도 있음)
-const APP_VER="20261229-220751";
+const APP_VER="20261229-223355";
 const UPD={found:false, later:0, cd:null};
 function updBusy(){ try{ const a=document.activeElement; if(a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable)) return true; return !!(false); }catch(_){ return false; } }
 function updBar(msg, auto){ let d=document.getElementById("updBar");
