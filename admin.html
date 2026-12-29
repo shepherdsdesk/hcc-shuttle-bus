@@ -611,6 +611,10 @@
           <div id="map"></div></div>
         <div class="card" style="flex-grow:2"><h2>운행 중인 버스</h2><div id="nowTbl"></div></div>
       </div>
+      <div class="card">
+        <h2>노선버스 운행 현황 <small id="lnNowSub"></small></h2>
+        <div class="tblwrap" id="lnNowTbl"></div>
+      </div>
     </section>
 
     <!-- 기사님 -->
@@ -2005,7 +2009,7 @@ function drawLines(){
   $("lnScheds").innerHTML = ks.length? ks.map(k=>`<button type="button" data-lns="${esc(k)}" class="${k===LN.cur?"on":""}${SC[k].show===false?" off":""}">${esc(SC[k].name||"운행표")}<em>${SC[k].type==="special"?"특별":"기본"}</em></button>`).join("") + (LN.cur==="__new"?'<button type="button" class="on">새 운행표</button>':"")
     : (LN.cur==="__new"?'<button type="button" class="on">새 운행표</button>':'<span class="muted">아직 운행표가 없습니다</span>');
   if(!LN.dirty) lnFill();
-  drawLdrv();
+  drawLdrv(); drawLnNow();
 }
 function lnFill(){
   const SC=lnScheds(), sc=LN.cur==="__new"? (LN.tpl||{name:"",lines:{}}) : SC[LN.cur];
@@ -2017,13 +2021,15 @@ function lnFill(){
   const L=lnLines(), sl=lnObj(sc.lines), nos=[...new Set([...(sc.own&&Object.keys(sl).length?[]:Object.keys(L)),...Object.keys(sl)].map(Number).filter(n=>n>0))].sort((a,b)=>a-b);
   if(!nos.length) for(let i=1;i<=15;i++) nos.push(i);
   const PH = LN.cur==="__new"? (LN.tplPh||{}) : (LN.ph[LN.cur]||{});
-  $("lnLines").innerHTML=nos.map(n=>lnRow(n,(sc.own&&sl[n]&&sl[n].nm)||(L[n]||{}).name||"",sl[n],PH[n])).join("");
+  $("lnLines").innerHTML=nos.map(n=>lnRow(n,(sc.own&&sl[n]&&sl[n].nm)||(L[n]||{}).name||"",sl[n],PH[n]||lnPinPhone(n,sl[n]&&sl[n].drv))).join("");
   LN.dirty=false;
 }
 function lnSetKind(k){ LN.kind=k; $("lnEd").classList.toggle("main",k==="main"); document.querySelectorAll("[data-lnk]").forEach(b=>b.classList.toggle("on",b.dataset.lnk===k));
   $("lnDaysLbl").textContent = k==="main" ? "매주 요일" : "요일 (기간 중 이 요일만 · 비우면 매일)"; }
+// 노선 기사님 연락처: 운행표에 적은 번호가 없으면 '노선버스 기사님'에 등록된 같은 노선·같은 이름 기사님 번호를 씀 (관리자만 봄)
+function lnPinPhone(n,drv){ const nm=ldBare(drv); if(!nm) return ""; const p=Object.values(A.pins||{}).find(v=>v&&v.slot==="line/"+n&&ldBare(v.name)===nm&&v.phone); return p?p.phone:""; }
 function lnRow(n,name,d,ph){ const on=!!d, st=(d&&d.stops)||[];
-  return `<details class="lnline${on?"":" off"}" data-lnno="${n}"><summary><b data-lntagv>${esc((d&&d.tag)||n+"호")}</b><span class="nm" data-lnsum>${esc(name||"이름 없음")}</span><span class="info" data-lninfo>${on?`정류장 ${st.length}곳${d.drv?" · "+esc(d.drv)+" 기사님":""}`:"운행 안 함"}</span></summary>
+  return `<details class="lnline${on?"":" off"}" data-lnno="${n}"><summary><b data-lntagv>${esc((d&&d.tag)||n+"호")}</b><span class="nm" data-lnsum>${esc(name||"이름 없음")}</span><span class="info" data-lninfo>${on?`정류장 ${st.length}곳${d.drv?" · "+esc(d.drv)+" 기사님":""}${ph?" · "+esc(ph):""}`:"운행 안 함"}</span></summary>
     <div class="in"><label class="run wide"><input type="checkbox" data-lnrun ${on?"checked":""}> 이 운행표에서 운행</label>
     <label>노선 이름<input data-lnname value="${esc(name)}" placeholder="예: 보정·분당"></label>
     <label class="lnownf">번호 표시 <small class="muted" style="font-weight:500">예: 1호, 야탑①</small><input data-lntag value="${esc((d&&d.tag)||"")}" placeholder="${n}호"></label>
@@ -2089,6 +2095,10 @@ function startLines(){
     const k = LN.cur==="__new"? push(ref(db,"config/lineScheds")).key : LN.cur;
     try{ const up={["lineScheds/"+k]:c.sched}; if(c.names) for(const [n,v] of Object.entries(c.names)) if(v.name) up["lines/"+n]=v; await update(ref(db,"config"),up); }catch(_){ toast("저장하지 못했습니다"); return; }
     LN.keep=k; LN.cur=k; LN.dirty=false;
+    // 적은 연락처를 '노선버스 기사님'(인증번호)에도 같이 넣음
+    try{ const up={}; for(const [n,v] of Object.entries(c.sched.lines)){ const ph=c.phones[n]; if(!ph||!v.drv) continue;
+        for(const [pin,pv] of Object.entries(A.pins||{})) if(pv&&pv.slot==="line/"+n&&ldBare(pv.name)===ldBare(v.drv)&&pv.phone!==ph) up[`pins/${pin}/phone`]=ph; }
+      if(Object.keys(up).length) await update(ref(db),up); }catch(_){}
     try{ await set(ref(db,"lineDrv/"+k), Object.keys(c.phones).length? c.phones : null); toast("저장했습니다 · 성도님 화면에 바로 반영됩니다"); }
     catch(_){ toast("시간표는 저장했습니다 · 기사님 전화번호는 서버 규칙을 게시한 뒤에 저장됩니다"); }
     drawLines(); };
@@ -2112,7 +2122,7 @@ async function startAdmin(){
   $("mapKind").textContent = map.kind==="kakao" ? "카카오맵" : "OpenStreetMap";
 
   onValue(ref(db,"live"),s=>{A.live=s.val()||{}; drawNow();});
-  onValue(ref(db,"pins"),s=>{A.pins=s.val()||{}; drawNow(); drawDrivers(); drawLdrv();});
+  onValue(ref(db,"pins"),s=>{A.pins=s.val()||{}; drawNow(); drawDrivers(); drawLdrv(); if(typeof LN!=="undefined" && !LN.dirty) drawLines();});
   onValue(ref(db,"drivers"),s=>{A.drivers=s.val()||{}; drawNow(); drawDrivers(); drawLdrv();});
   onValue(ref(db,"wait"),s=>{A.wait=s.val()||{}; drawNow();});
   onValue(ref(db,"waitc"),s=>{A.waitc=s.val()||{}; drawNow();},()=>{});
@@ -2680,6 +2690,40 @@ $("ldTbl").addEventListener("click",async e=>{ const b=e.target.closest("button"
   if(b.dataset.ldadd){ const r=ldModel().find(x=>x.n===+b.dataset.ldadd); if(!r) return; const [p,d]=ldNew(r,b.dataset.ldnm);
     try{ await set(ref(db,"pins/"+p),d); toast(`${d.name} 기사님 등록 · 인증번호 ${p}`); }catch(_){ toast("등록하지 못했습니다"); } } });
 
+// ---------- 노선버스 운행 현황 (lineLive/{노선}) ----------
+let LNLIVE={};
+function lnPick(){ const SC=lnScheds(), o=new Date(now()+9*3600e3), k=o.toISOString().slice(0,10), day=o.getUTCDay(), m=o.getUTCHours()*60+o.getUTCMinutes();
+  const tm=t=>{ const x=/^(\d{1,2}):(\d{2})$/.exec(t||""); return x? +x[1]*60+ +x[2] : null; };
+  const runs=sc=>{ const days=sc.days||[]; if((sc.dates||[]).includes(k)) return true; if(sc.from&&sc.to) return k>=sc.from&&k<=sc.to&&(!days.length||days.includes(day)); return sc.type!=="special"&&days.includes(day); };
+  const c=[]; for(const [id,sc] of Object.entries(SC)){ if(!sc||!runs(sc)) continue; let a=1e9,b=-1; for(const d of Object.values(lnObj(sc.lines))) for(const x of (d&&d.stops)||[]){ const v=tm(x.t); if(v!=null){ a=Math.min(a,v); b=Math.max(b,v); } } if(b>=0) c.push({id,sc,a,b}); }
+  c.sort((x,y)=>x.a-y.a); return {cur:c.find(x=>m<=x.b+30)||null, today:c, m, tm}; }
+function drawLnNow(){ if(!$("lnNowTbl")) return; const L=lnLines(), SC=lnScheds(), P=lnPick(), t=now();
+  const fresh=v=>v && v.ts && t-v.ts<3*3600e3;
+  const live=Object.entries(LNLIVE).filter(([,v])=>fresh(v));
+  const runN=live.filter(([,v])=>v.st==="run").length;
+  $("lnNowSub").textContent = (P.cur? `${P.cur.sc.name} · ` : P.today.length? "오늘 남은 운행 없음 · " : "오늘 노선버스 운행 없음 · ") + `지금 ${runN}대 운행 중`;
+  const rows=[]; const seen=new Set();
+  const row=(n,sc,id)=>{ const D=lnObj(sc&&sc.lines)[n]||{}, st=D.stops||[], v=LNLIVE[n], f=fresh(v)&&(!id||v.ev===id);
+    let state='<span class="muted">출발 전</span>', where=st[0]?`${esc(st[0].n)} ${esc(st[0].t||"")} 출발 예정`:"", dl="", sig="";
+    if(f && v.st==="done"){ state='<span class="tag" style="background:#E2E8F0;color:#475569">운행 마침</span>'; where=""; }
+    else if(f){ state='<span class="tag" style="background:#DCFCE7;color:#166534">운행 중</span>'; const si=typeof v.si==="number"?v.si:-1;
+      where= si<0? `${esc((st[0]||{}).n||"")}(으)로 가는 중` : st[si+1]? `${esc(st[si].n)} 지남 → ${esc(st[si+1].n)}` : "교회로 오는 중";
+      const sm=si>=0&&v.sit?P.tm((st[si]||{}).t):null; if(sm!=null){ const o=new Date(v.sit+9*3600e3), d=((o.getUTCHours()*60+o.getUTCMinutes()-sm+1440+720)%1440)-720; dl= d>1?`${d}분 늦음`:d<-1?`${-d}분 빠름`:"정시"; }
+      const ago=Math.round((t-v.ts)/1000); sig= ago<60?`${ago}초 전`:`${Math.round(ago/60)}분 전`; if(v.lat) sig+=` · <a href="https://map.kakao.com/link/map/${n}호,${v.lat},${v.lng}" target="_blank" rel="noopener">지도</a>`; }
+    const other = fresh(v) && id && v.ev!==id ? ` <span class="muted">(다른 운행표: ${esc((SC[v.ev]||{}).name||v.ev)})</span>` : "";
+    rows.push(`<tr><td><b>${esc(D.tag||n+"호")}</b> <span class="muted">${esc(D.nm||(L[n]||{}).name||"")}</span></td><td>${esc(D.drv||"")}</td><td>${state}${other}</td><td>${where}</td><td>${dl}</td><td>${sig}</td>
+      <td>${fresh(v)?`<button class="btn ghost small" data-lnclr="${esc(n)}">기록 지우기</button>`:""}</td></tr>`); seen.add(String(n)); };
+  if(P.cur) Object.keys(lnObj(P.cur.sc.lines)).map(Number).sort((a,b)=>a-b).forEach(n=>row(n,P.cur.sc,P.cur.id));
+  for(const [n,v] of live) if(!seen.has(n)) row(n,SC[v.ev],v.ev);
+  $("lnNowTbl").innerHTML = rows.length? `<table><tr><th>노선</th><th>기사님</th><th>상태</th><th>지금 어디</th><th>시간</th><th>마지막 신호</th><th></th></tr>${rows.join("")}</table>`
+    : `<div class="empty">지금 보여 드릴 노선버스 운행이 없습니다. 운행 날에 기사님이 노선버스 기사 앱에서 ‘출발’을 누르면 여기에 나옵니다.</div>`;
+}
+onValue(ref(db,"lineLive"), s=>{ LNLIVE=lnObj(s.val()); drawLnNow(); }, ()=>{});
+setInterval(drawLnNow, 15000);
+$("lnNowTbl").addEventListener("click",async e=>{ const b=e.target.closest("[data-lnclr]"); if(!b) return; const n=b.dataset.lnclr;
+  if(!confirm(`${n}호의 지금 운행 기록을 지울까요?\n시험 운행이었거나 ‘운행 종료’를 누르지 않았을 때 쓰세요.`)) return;
+  try{ await remove(ref(db,"lineLive/"+n)); toast(`${n}호 운행 기록을 지웠습니다`); }catch(_){ toast("지우지 못했습니다 · 노선버스 시간표 권한을 확인해 주세요"); } });
+
 // ---------- 기억한 정류장 위치 (lineGeo/{노선}/{정류장}) ----------
 let GEO={};
 function drawGeo(){ if(!$("geoTbl")) return;
@@ -3236,7 +3280,7 @@ $("aTbl").addEventListener("change",async e=>{ const c=e.target.closest("[data-a
 // ===== 새 버전 확인 · 알림 · 자동 업데이트 =====
 // GitHub에 새 파일이 올라오면 열려 있는 화면이 알아채고, 위에 안내를 띄운 뒤 5초 후 저절로 새 버전으로 바꿈
 // (입력 중이거나 운행 중처럼 하던 일이 있으면 기다렸다가 끝나면 바꿈 · '적용하기'로 바로 바꿀 수도 있음)
-const APP_VER="20261229-215419";
+const APP_VER="20261229-215549";
 const UPD={found:false, later:0, cd:null};
 function updBusy(){ try{ const a=document.activeElement; if(a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable)) return true; return !!((typeof LN!=="undefined" && LN.dirty) || (typeof editPin!=="undefined" && editPin) || document.querySelector("#smsBox.show")); }catch(_){ return false; } }
 function updBar(msg, auto){ let d=document.getElementById("updBar");
