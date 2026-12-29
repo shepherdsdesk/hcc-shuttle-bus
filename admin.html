@@ -2653,12 +2653,12 @@ function ldNew(r,nm,used){ let p; do{ p=randPin(); }while(A.pins[p] || (used&&us
 function drawLdrv(){
   if(!$("ldTbl")) return;
   const rows=ldModel(); let todo=0, done=0;
-  $("ldTbl").innerHTML = rows.length? `<table><tr><th>노선</th><th>운행표의 기사님</th><th>등록된 기사님 · 인증번호</th></tr>`+rows.map(r=>{
+  $("ldTbl").innerHTML = rows.length? `<table><tr><th>노선</th><th>운행표의 기사님</th><th>등록된 기사님 · 인증번호 · 연락처 <span class="muted" style="font-weight:500">(관리자만 봄)</span></th></tr>`+rows.map(r=>{
     const pins=ldPins(r.n), names=Object.keys(r.drv);
     const miss=names.filter(nm=>!pins.some(p=>ldBare(p.name)===nm)); todo+=miss.length; done+=pins.length;
     return `<tr><td><b>${esc(r.tag)}</b><div class="muted">${esc(r.nm)}</div></td>
       <td>${names.length? names.map(nm=>`<div style="margin:2px 0">${esc(nm)} <span class="muted" style="font-size:12px">${esc([...new Set(r.drv[nm].scheds)].join(", "))}</span>${miss.includes(nm)?` <button class="btn small" data-ldadd="${r.n}" data-ldnm="${esc(nm)}">등록</button>`:""}</div>`).join("") : '<span class="muted">운행표에 기사님 이름이 없습니다</span>'}</td>
-      <td>${pins.length? pins.map(p=>`<div class="row" style="gap:6px;flex-wrap:wrap;align-items:center;margin:2px 0"><b>${esc(p.name||"")}</b> <code>${p.pin}</code> <span class="muted">휴대폰 ${devicesOf(p.pin)}대</span>
+      <td>${pins.length? pins.map(p=>`<div class="row" style="gap:6px;flex-wrap:wrap;align-items:center;margin:2px 0"><b>${esc(p.name||"")}</b> <code>${p.pin}</code> <input data-ldph="${p.pin}" value="${esc(p.phone||"")}" placeholder="연락처 010-0000-0000" inputmode="tel" aria-label="${esc(p.name||"")} 기사님 연락처" style="width:150px;margin:0;padding:6px 8px;font-size:13px"> <span class="muted">휴대폰 ${devicesOf(p.pin)}대</span>
         <button class="btn small" data-sms="${p.pin}">문자로 보내기</button><button class="btn ghost small" data-ldcopy="${p.pin}">주소 복사</button></div>`).join("") : '<span class="muted">아직 없음</span>'}</td></tr>`; }).join("")+`</table>`
     : `<div class="empty">노선버스 운행표가 아직 없습니다. ‘노선버스’ 탭을 먼저 열어 주세요.</div>`;
   $("ldSum").textContent = rows.length? `등록 ${done}명 · ${todo?`아직 등록 안 한 기사님 ${todo}명`:"모두 등록되었습니다"}` : "";
@@ -2671,6 +2671,9 @@ $("ldAll").onclick=async()=>{ const up={}, used=new Set(); let k=0;
   if(!k){ toast("모두 등록되어 있습니다"); return; }
   if(!confirm(`노선버스 기사님 ${k}분의 인증번호를 만들까요?`)) return;
   try{ await update(ref(db),up); toast(`${k}분을 등록했습니다 · ‘문자로 보내기’로 인증번호를 알려 드리세요`); }catch(_){ toast("등록하지 못했습니다 · 기사님 관리 권한을 확인해 주세요"); } };
+$("ldTbl").addEventListener("change",async e=>{ const i=e.target.closest("[data-ldph]"); if(!i) return; const v=i.value.trim();
+  if(v && !/^[0-9-+ ]{9,20}$/.test(v)){ toast("전화번호는 010-0000-0000처럼 적어 주세요"); return; }
+  try{ await update(ref(db,"pins/"+i.dataset.ldph),{phone:v}); toast(v?"연락처를 저장했습니다 · 관리자만 봅니다":"연락처를 지웠습니다"); }catch(_){ toast("저장하지 못했습니다"); } });
 $("ldTbl").addEventListener("click",async e=>{ const b=e.target.closest("button"); if(!b) return;
   if(b.dataset.sms){ openSms(b.dataset.sms); return; }
   if(b.dataset.ldcopy){ try{ await navigator.clipboard.writeText(driverUrl(b.dataset.ldcopy)); toast("기사 앱 주소를 복사했습니다 (인증번호 포함)"); }catch(_){ toast(driverUrl(b.dataset.ldcopy)); } return; }
@@ -3233,7 +3236,7 @@ $("aTbl").addEventListener("change",async e=>{ const c=e.target.closest("[data-a
 // ===== 새 버전 확인 · 알림 · 자동 업데이트 =====
 // GitHub에 새 파일이 올라오면 열려 있는 화면이 알아채고, 위에 안내를 띄운 뒤 5초 후 저절로 새 버전으로 바꿈
 // (입력 중이거나 운행 중처럼 하던 일이 있으면 기다렸다가 끝나면 바꿈 · '적용하기'로 바로 바꿀 수도 있음)
-const APP_VER="20261229-214909";
+const APP_VER="20261229-214950";
 const UPD={found:false, later:0, cd:null};
 function updBusy(){ try{ const a=document.activeElement; if(a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable)) return true; return !!((typeof LN!=="undefined" && LN.dirty) || (typeof editPin!=="undefined" && editPin) || document.querySelector("#smsBox.show")); }catch(_){ return false; } }
 function updBar(msg, auto){ let d=document.getElementById("updBar");
