@@ -188,7 +188,7 @@ function runsOn(sc,k,o){ const days=sc.days||[];
 function nextDate(sc){ for(let i=0;i<120;i++){ const o=kst(Date.now()+i*864e5), k=ymd(o); if(runsOn(sc,k,o)) return {i,o,k}; } return null; }
 function evList(){ return Object.entries(SCHEDS).filter(([,s])=>s&&s.lines&&s.show!==false).map(([id,s])=>({id,s,nd:nextDate(s),sp:s.type==="special"}))
   .filter(e=> !e.sp || (e.nd && e.nd.i<=45))
-  .sort((a,b)=> ((a.nd&&a.nd.i===0)?0:1)-((b.nd&&b.nd.i===0)?0:1) || (a.sp?1:0)-(b.sp?1:0) || (a.nd?a.nd.i:999)-(b.nd?b.nd.i:999) || (a.s.ord||0)-(b.s.ord||0)); }
+  .sort((a,b)=> ((a.nd&&a.nd.i===0)?0:1)-((b.nd&&b.nd.i===0)?0:1) || (a.sp?1:0)-(b.sp?1:0) || (a.sp? (a.nd?a.nd.i:999)-(b.nd?b.nd.i:999) : (a.s.ord||0)-(b.s.ord||0))); }   // 오늘 것 → 기본(주일 2부·3부·수요·금요 순서) → 다가오는 특별
 function dayLabel(nd){ if(!nd) return ""; if(nd.i===0) return "오늘"; if(nd.i===1) return "내일"; return `${nd.o.m}월 ${nd.o.d}일 (${DOW[nd.o.day]})`; }
 
 // ---------- 운행 상태 (기사님 앱 → lineLive/{호차}) ----------
@@ -314,17 +314,21 @@ $("stops").addEventListener("click",e=>{ const li=e.target.closest("[data-si]");
 let DEF=null, defDone=false, srvL=null, srvS=null;
 fetch("lines-default.json?v="+Math.floor(Date.now()/6e5),{cache:"no-cache"}).then(r=>r.ok?r.json():null).then(j=>{ DEF=j; }).catch(()=>{}).finally(()=>{ defDone=true; mix(); });
 function norm(o){ if(Array.isArray(o)) return Object.fromEntries(o.map((v,i)=>[i,v]).filter(([,v])=>v)); return o||{}; }
-function mix(){ const noSrv=!srvS || !Object.keys(srvS).length; if(noSrv && !defDone) return; const useDef = DEF && noSrv;
-  LINES = useDef ? norm(DEF.lines) : norm(srvL);
-  SCHEDS = useDef ? JSON.parse(JSON.stringify(DEF.lineScheds)) : JSON.parse(JSON.stringify(srvS||{}));
-  for(const k in SCHEDS) if(SCHEDS[k]) SCHEDS[k].lines=norm(SCHEDS[k].lines);
+function mix(){ const noSrv=!srvS || !Object.keys(srvS).length; if(noSrv && !defDone) return;
+  // 서버 운행표를 쓰고, 기본 파일에 새로 생긴 운행표(관리자가 아직 서버에 받지 않은 것)는 함께 보여 줌
+  const srv=JSON.parse(JSON.stringify(srvS||{})), add = DEF && (srvVer||1) < (DEF.ver||1);
+  if(DEF && (noSrv || add)) for(const [k,v] of Object.entries(DEF.lineScheds||{})) if(!srv[k]) srv[k]=JSON.parse(JSON.stringify(v));
+  LINES = Object.assign({}, DEF?norm(DEF.lines):{}, norm(srvL));
+  SCHEDS = srv;
+  for(const k in SCHEDS) if(SCHEDS[k]) { SCHEDS[k].lines=norm(SCHEDS[k].lines); if(!SCHEDS[k].type) SCHEDS[k].type=(SCHEDS[k].days||[]).length?"main":"special"; }
   draw(); }
+let srvVer=null; onValue(ref(db,"config/lineSeedVer"), s=>{ srvVer=s.val(); mix(); }, ()=>{});
 onValue(ref(db,"config/lines"), s=>{ srvL=s.val(); gotL=true; mix(); }, ()=>{ gotL=true; mix(); });
 onValue(ref(db,"config/lineScheds"), s=>{ srvS=s.val(); gotS=true; mix(); }, ()=>{ gotS=true; mix(); });
 setInterval(draw, 20000);
 
 // ===== 새 버전 확인 =====
-const APP_VER="20261229-193613";
+const APP_VER="20261229-200604";
 const UPD={found:false};
 async function checkUpdate(){
   if(UPD.found || location.protocol==="file:") return;

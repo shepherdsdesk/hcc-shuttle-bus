@@ -139,10 +139,13 @@ function dist(a,b){ const R=6371000,toR=Math.PI/180, dLa=(b.lat-a.lat)*toR, dLo=
 let SCHEDS={}, LINES={}, GEO={}, DEF=null, srvS=null, srvL=null;
 const R={line:null, ev:null, on:false, si:-1, watch:null, last:null, wake:null, sentAt:0};
 fetch("lines-default.json?v="+Math.floor(Date.now()/6e5)).then(r=>r.ok?r.json():null).then(j=>{ DEF=j; mix(); }).catch(()=>{});
-function mix(){ const useDef=DEF && (!srvS || !Object.keys(srvS).length);
-  LINES=norm(useDef?DEF.lines:srvL); SCHEDS=JSON.parse(JSON.stringify(useDef?DEF.lineScheds:(srvS||{})));
-  for(const k in SCHEDS) if(SCHEDS[k]) SCHEDS[k].lines=norm(SCHEDS[k].lines);
+function mix(){ const noSrv=!srvS || !Object.keys(srvS).length;
+  const srv=JSON.parse(JSON.stringify(srvS||{})), add = DEF && (srvVer||1) < (DEF.ver||1);
+  if(DEF && (noSrv || add)) for(const [k,v] of Object.entries(DEF.lineScheds||{})) if(!srv[k]) srv[k]=JSON.parse(JSON.stringify(v));
+  LINES=Object.assign({}, DEF?norm(DEF.lines):{}, norm(srvL)); SCHEDS=srv;
+  for(const k in SCHEDS) if(SCHEDS[k]) { SCHEDS[k].lines=norm(SCHEDS[k].lines); if(!SCHEDS[k].type) SCHEDS[k].type=(SCHEDS[k].days||[]).length?"main":"special"; }
   drawReady(); }
+let srvVer=null; onValue(ref(db,"config/lineSeedVer"), s=>{ srvVer=s.val(); mix(); }, ()=>{});
 onValue(ref(db,"config/lines"), s=>{ srvL=s.val(); mix(); }, ()=>{});
 onValue(ref(db,"config/lineScheds"), s=>{ srvS=s.val(); mix(); }, ()=>{});
 function runsOn(sc,k,o){ const days=sc.days||[]; if((sc.dates||[]).includes(k)) return true;
@@ -248,7 +251,7 @@ async function afterLogin(){
 setInterval(()=>{ if(R.on) drawRun(); }, 30000);
 
 // ===== 새 버전 확인 (운행 중이 아닐 때만 새로고침) =====
-const APP_VER="20261229-193613";
+const APP_VER="20261229-200604";
 let UPD=false;
 async function checkUpdate(){ if(UPD || location.protocol==="file:") return;
   try{ const t=await (await fetch(location.pathname+"?_v="+Date.now(),{cache:"no-store"})).text(); const m=t.match(/const APP_VER="([^"]+)"/);
