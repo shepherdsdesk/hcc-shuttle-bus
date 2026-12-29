@@ -58,7 +58,12 @@
   .hero .my .st{font-size:15px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .hero .my .t{font-size:44px;font-weight:900;line-height:1.05;letter-spacing:-1.5px}
   .hero .my .left{font-size:14px;font-weight:700;color:var(--navy-2);text-align:right;padding-bottom:6px;white-space:nowrap}
-  .hero .pick{margin-top:8px;font-size:14.5px;color:var(--navy-2);line-height:1.5}
+  .hero .pick{margin-top:12px;display:flex;align-items:center;gap:10px;background:#fff;color:var(--navy);border-radius:14px;padding:11px 13px;font-size:15px;font-weight:700;line-height:1.45;word-break:keep-all}
+  .hero .pick b{color:var(--amber-ink)}
+  .hero .pick .pi{flex:none;width:30px;height:30px;border-radius:999px;background:var(--amber);color:#1B1B1B;display:flex;align-items:center;justify-content:center;animation:pkb 1.6s ease-in-out infinite}
+  .hero .pick .pi svg{width:17px;height:17px}
+  @keyframes pkb{50%{transform:translateY(3px)}}
+  @media (prefers-reduced-motion:reduce){.hero .pick .pi{animation:none}}
 
   /* 정류장 목록 */
   /* 노선도: 정류장을 세로 줄로 잇고, 지난 구간은 진하게, 버스는 줄 위를 따라 내려감 */
@@ -134,7 +139,7 @@
       <div id="hMy" class="my hide"><div class="l"><div class="st" id="hSt"></div><div class="t" id="hT"></div></div><div class="left" id="hLeft"></div></div>
       <div id="hLive" class="live hide"><i></i><span id="hLiveT"></span></div>
       <button type="button" class="alertbtn hide" id="alertBtn">버스가 출발하고 가까워지면 알려 주기</button>
-      <div id="hPick" class="pick hide">아래 목록에서 <b>내 정류장</b>을 눌러 두시면 여기에 출발 시간이 크게 나옵니다.</div>
+      <div id="hPick" class="pick hide"><span class="pi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M6 13l6 6 6-6"/></svg></span><span>아래 목록에서 <b>내 정류장</b>을 눌러 주세요. 버스가 오는 시간이 여기에 크게 나옵니다.</span></div>
     </div>
     <div class="card">
       <h2>정류장 · 출발 시간 <small>교회 가는 길</small></h2>
@@ -292,7 +297,7 @@ function draw(){
   { const vt=sc.own?"":vehTxt(S.line); $("hVeh").textContent=vt?"차량 · "+vt:""; $("hVeh").classList.toggle("hide",!vt); } $("hEv").textContent=evTxt;
   if(!D){
     $("hMy").classList.add("hide"); $("hPick").classList.remove("hide");
-    $("hPick").innerHTML=`이번 <b>${esc(sc.name||"")}</b>에는 ${esc(tagOf(S.line,sc))} 버스가 운행하지 않습니다. ${own?"이번에는 노선이 평소와 다릅니다. 위의 ‘노선 바꾸기’를 눌러 노선을 골라 주세요.":"위에서 다른 예배를 골라 보세요."}`;
+    $("hPick").innerHTML=`<span>이번 <b>${esc(sc.name||"")}</b>에는 ${esc(tagOf(S.line,sc))} 버스가 운행하지 않습니다. ${own?"이번에는 노선이 평소와 다릅니다. 위의 ‘노선 바꾸기’를 눌러 노선을 골라 주세요.":"위에서 다른 예배를 골라 보세요."}</span>`;
     $("stops").innerHTML=`<li style="cursor:default"><span class="n" style="color:var(--sub)">운행 없음</span></li>`;
     $("drvCard").classList.add("hide"); $("retCard").classList.add("hide"); return;
   }
@@ -322,7 +327,7 @@ function draw(){
         alertCheck(LV, r, s.n); }
       else left=dayLabel(nd); }
     $("hSt").textContent=lbl; $("hT").textContent=big; $("hLeft").textContent=left;
-  } else { $("hMy").classList.add("hide"); $("hPick").classList.remove("hide"); $("hPick").innerHTML='아래 목록에서 <b>내 정류장</b>을 눌러 두시면 여기에 출발 시간이 크게 나옵니다.'; }
+  } else { $("hMy").classList.add("hide"); $("hPick").classList.remove("hide"); $("hPick").innerHTML='<span class="pi" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M6 13l6 6 6-6"/></svg></span><span>아래 목록에서 <b>내 정류장</b>을 눌러 주세요. 버스가 오는 시간이 여기에 크게 나옵니다.</span>'; }
   if(D.drv){ $("drvCard").classList.remove("hide"); $("drvName").textContent=D.drv+" 기사님"; }
   else $("drvCard").classList.add("hide");
   if(sc.ret){ $("retCard").classList.remove("hide"); $("ret").textContent=sc.ret; } else $("retCard").classList.add("hide");
@@ -361,7 +366,7 @@ setInterval(draw, 20000);
 // ===== 새 버전 확인 · 알림 · 자동 업데이트 =====
 // GitHub에 새 파일이 올라오면 열려 있는 화면이 알아채고, 위에 안내를 띄운 뒤 5초 후 저절로 새 버전으로 바꿈
 // (입력 중이거나 운행 중처럼 하던 일이 있으면 기다렸다가 끝나면 바꿈 · '적용하기'로 바로 바꿀 수도 있음)
-const APP_VER="20261229-223355";
+const APP_VER="20261229-223612";
 const UPD={found:false, later:0, cd:null};
 function updBusy(){ try{ const a=document.activeElement; if(a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable)) return true; return !!(false); }catch(_){ return false; } }
 function updBar(msg, auto){ let d=document.getElementById("updBar");
