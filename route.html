@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>HCC 노선버스 · 할렐루야교회 노선버스 안내</title>
-<meta name="description" content="할렐루야교회 노선버스(1~15호) 정류장과 시간을 예배별로 알려 드립니다.">
+<meta name="description" content="할렐루야교회 노선버스(1~16호) 정류장과 시간을 예배별로 알려 드립니다.">
 <meta name="theme-color" content="#1B2B5C">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -214,9 +214,11 @@ function runsOn(sc,k,o){ const days=sc.days||[];
   if(sc.from && sc.to) return k>=sc.from && k<=sc.to && (!days.length || days.includes(o.day));
   return sc.type!=="special" && days.includes(o.day); }
 function nextDate(sc){ for(let i=0;i<120;i++){ const o=kst(Date.now()+i*864e5), k=ymd(o); if(runsOn(sc,k,o)) return {i,o,k}; } return null; }
-function evList(){ return Object.entries(SCHEDS).filter(([,s])=>s&&s.lines&&s.show!==false).map(([id,s])=>({id,s,nd:nextDate(s),sp:s.type==="special"}))
+// 오늘 운행이 이미 다 끝난 운행표(예: 새벽기도회 버스)는 '오늘'로 앞에 세우지 않음
+function endMin(s){ let mx=-1; for(const D of Object.values(s.lines||{})) for(const x of ((D&&D.stops)||[])){ const m=/^(\d{1,2}):(\d{2})$/.exec(x.t||""); if(m) mx=Math.max(mx,+m[1]*60+ +m[2]); } return mx; }
+function evList(){ const nowM=kst().min; return Object.entries(SCHEDS).filter(([,s])=>s&&s.lines&&s.show!==false).map(([id,s])=>{ const nd=nextDate(s), e={id,s,nd,sp:s.type==="special"}; e.today=!!(nd&&nd.i===0) && !(endMin(s)>=0 && nowM>endMin(s)+60); return e; })
   .filter(e=> !e.sp || (e.nd && e.nd.i<=45))
-  .sort((a,b)=> ((a.nd&&a.nd.i===0)?0:1)-((b.nd&&b.nd.i===0)?0:1) || (a.sp?1:0)-(b.sp?1:0) || (a.sp? (a.nd?a.nd.i:999)-(b.nd?b.nd.i:999) : (a.s.ord||0)-(b.s.ord||0))); }   // 오늘 것 → 기본(주일 2부·3부·수요·금요 순서) → 다가오는 특별
+  .sort((a,b)=> (a.today?0:1)-(b.today?0:1) || (a.sp?1:0)-(b.sp?1:0) || (a.sp? (a.nd?a.nd.i:999)-(b.nd?b.nd.i:999) : (a.s.ord||0)-(b.s.ord||0))); }   // 오늘 것 → 기본(주일 2부·3부·수요·금요 순서) → 다가오는 특별
 function dayLabel(nd){ if(!nd) return ""; if(nd.i===0) return "오늘"; if(nd.i===1) return "내일"; return `${nd.o.m}월 ${nd.o.d}일 (${DOW[nd.o.day]})`; }
 
 // ---------- 운행 상태 (기사님 앱 → lineLive/{호차}) ----------
@@ -366,7 +368,7 @@ setInterval(draw, 20000);
 // ===== 새 버전 확인 · 알림 · 자동 업데이트 =====
 // GitHub에 새 파일이 올라오면 열려 있는 화면이 알아채고, 위에 안내를 띄운 뒤 5초 후 저절로 새 버전으로 바꿈
 // (입력 중이거나 운행 중처럼 하던 일이 있으면 기다렸다가 끝나면 바꿈 · '적용하기'로 바로 바꿀 수도 있음)
-const APP_VER="20261229-223612";
+const APP_VER="20270102-211839";
 const UPD={found:false, later:0, cd:null};
 function updBusy(){ try{ const a=document.activeElement; if(a && (/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) || a.isContentEditable)) return true; return !!(false); }catch(_){ return false; } }
 function updBar(msg, auto){ let d=document.getElementById("updBar");
